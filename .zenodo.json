@@ -1,0 +1,27 @@
+{
+  "title": "MOMENT: MOde, MEchanism and peNeTrance",
+  "description": "Gene-level annotation and calibrated prediction of mode of inheritance (AD / AR / X-linked), disease mechanism (loss of function, gain of function, dominant negative, hypomorph), penetrance and phenotype, built from public curated sources (Gene2Phenotype, GenCC, PanelApp England and Australia, ClinGen) mapped to current HGNC gene ids.",
+  "upload_type": "software",
+  "creators": [{"name": "Smirnov, Dmitrii"}],
+  "license": "MIT",
+  "keywords": ["mode of inheritance", "disease mechanism", "penetrance", "rare disease", "gene prioritisation", "dominant negative", "haploinsufficiency"],
+  "related_identifiers": [
+    {"identifier": "10.1016/j.ajhg.2017.09.001", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1016/j.crmeth.2024.100914", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1038/s41467-023-39306-7", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1093/nar/gkx730", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1073/pnas.2001248118", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1016/j.isci.2025.112812", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1371/journal.pone.0307312", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1038/s41467-025-63234-3", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1016/j.cell.2022.06.036", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.64898/2026.03.23.26349081", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1186/s13073-023-01261-9", "relation": "references", "scheme": "doi"},
+    {"identifier": "https://www.ebi.ac.uk/gene2phenotype/", "relation": "references", "scheme": "url"},
+    {"identifier": "https://thegencc.org/", "relation": "references", "scheme": "url"},
+    {"identifier": "https://panelapp.genomicsengland.co.uk/", "relation": "references", "scheme": "url"},
+    {"identifier": "https://panelapp-aus.org/", "relation": "references", "scheme": "url"},
+    {"identifier": "https://search.clinicalgenome.org/", "relation": "references", "scheme": "url"},
+    {"identifier": "https://www.genenames.org/", "relation": "references", "scheme": "url"}
+  ]
+}
