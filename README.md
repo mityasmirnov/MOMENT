@@ -1,8 +1,8 @@
-# TOPH: Transmission Of Phenotype Heredity
+# MOMENT: MOde, MEchanism and peNeTrance
 
-TOPH predicts, for every human gene, **how its disease is inherited** (autosomal dominant, autosomal recessive, X-linked) and **how its pathogenic variants act** (loss of function, gain of function, dominant negative). The output is calibrated probabilities with per-gene explanations (SHAP). It builds on DOMINO (Quinodoz et al. 2017). It is built for tools that need a mode of inheritance or a mechanism for genes without curated knowledge: variant classification (ACMG PM2 / PM3 / PVS1 thresholds), phenotype-driven gene ranking, and functional-evidence calibration.
+MOMENT predicts, for every human gene, **how its disease is inherited** (autosomal dominant, autosomal recessive, X-linked) and **how its pathogenic variants act** (loss of function, gain of function, dominant negative). The output is calibrated probabilities with per-gene explanations (SHAP). It builds on DOMINO (Quinodoz et al. 2017). It is built for tools that need a mode of inheritance or a mechanism for genes without curated knowledge: variant classification (ACMG PM2 / PM3 / PVS1 thresholds), phenotype-driven gene ranking, and functional-evidence calibration.
 
-![TOPH schema](docs/toph_schema.png)
+![MOMENT schema](docs/moment_schema.png)
 
 ## What goes in
 - **Gene features, one row per gene, joined on Ensembl / HGNC ids, never on symbols.** Every column carries a leakage tag (see below).
@@ -53,16 +53,19 @@ Current snapshot (Gene2Phenotype all panels and GenCC submissions; PanelApp to b
 
 ## Install and use
 ```bash
-pip install -e .            # labels and features
+pip install -e .            # labels and features (PyPI name: moment-genes)
 pip install -e .[model]     # + LightGBM, CatBoost, scikit-learn, SHAP
-toph fetch-labels labels/2026-12-14/            # dated raw snapshots + MANIFEST.json (url, date, md5)
-toph build-labels labels/2026-12-14/ labels.parquet [--panelapp panelapp_gene_panel.tsv] [--clingen-hi3 hgnc_ids.txt]
+moment fetch-labels labels/2026-12-14/            # dated raw snapshots + MANIFEST.json (url, date, md5)
+moment build-labels labels/2026-12-14/ labels.parquet [--panelapp panelapp_gene_panel.tsv] [--clingen-hi3 hgnc_ids.txt]
 ```
-`toph.features.select(columns_tsv, tags=("label-free",))` picks the headline feature set from a gene table whose column dictionary carries leakage tags.
+`moment.features.select(columns_tsv, tags=("label-free",))` picks the headline feature set from a gene table whose column dictionary carries leakage tags.
 
 ## Status
 - Labels: done (above).
 - Feature table, models and the score release: in progress. Scores will be published as a gene lookup table with a model card. Trained weights follow after review.
+
+## Why the name
+MOMENT = **MO**de, **ME**chanism and pe**N**e**T**rance: the three things a clinician wants to know about a gene before reading a variant. The project started life as TOPH; it was renamed once it grew beyond inheritance. It is also the moment between finding a variant and knowing what to expect from it, which is exactly where MOMENT tries to help.
 
 ## Licence and citation
 - Code: MIT. Input data keep their own licences: gnomAD (CC0); GenCC (CC0); PanelApp (Open Government Licence / its terms); Gene2Phenotype (EMBL-EBI terms); ClinGen (CC0); the embedding sources (see their repositories).

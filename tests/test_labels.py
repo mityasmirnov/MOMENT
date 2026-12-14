@@ -1,6 +1,6 @@
 import pandas as pd
 
-from toph.labels.build import mechanism_labels, moi_evidence, moi_labels
+from moment.labels.build import mechanism_labels, moi_evidence, moi_labels
 
 
 def _g2p():

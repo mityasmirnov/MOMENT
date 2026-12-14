@@ -1,11 +1,11 @@
-"""toph command line: fetch-labels, build-labels."""
+"""moment command line: fetch-labels, build-labels."""
 import argparse
 
-from toph.labels import build, fetch
+from moment.labels import build, fetch
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="toph")
+    ap = argparse.ArgumentParser(prog="moment")
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch-labels", help="dated raw snapshots of GenCC / G2P / PanelApp")
     f.add_argument("out_dir")

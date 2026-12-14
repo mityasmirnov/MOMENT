@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "toph"
+name = "moment-genes"
 version = "0.1.0"
-description = "TOPH (Transmission Of Phenotype Heredity): gene-level prediction of mode of inheritance (AD / AR / X-linked) and disease mechanism (LoF / GoF / DN)"
+description = "MOMENT (MOde, MEchanism and peNeTrance): gene-level annotation and prediction of mode of inheritance, disease mechanism and penetrance"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Dmitrii Smirnov" }]
@@ -16,7 +16,7 @@ dependencies = ["numpy>=1.24", "pandas>=2.0", "pyarrow>=12"]
 model = ["lightgbm>=4", "catboost>=1.2", "scikit-learn>=1.3", "shap>=0.44"]
 
 [project.scripts]
-toph = "toph.cli:main"
+moment = "moment.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["toph*"]
+include = ["moment*"]
