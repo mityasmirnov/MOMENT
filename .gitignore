@@ -2,4 +2,4 @@ __pycache__/
 *.parquet
 *.egg-info/
 .pytest_cache/
-labels/
+/labels/
