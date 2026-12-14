@@ -2,7 +2,7 @@
   "title": "MOMENT: MOde, MEchanism and peNeTrance",
   "description": "Gene-level annotation and calibrated prediction of mode of inheritance (AD / AR / X-linked), disease mechanism (loss of function, gain of function, dominant negative, hypomorph), penetrance and phenotype, built from public curated sources (Gene2Phenotype, GenCC, PanelApp England and Australia, ClinGen) mapped to current HGNC gene ids.",
   "upload_type": "software",
-  "creators": [{"name": "Smirnov, Dmitrii"}],
+  "creators": [{"name": "Smirnov, Dmitrii", "orcid": "0000-0002-5802-844X", "affiliation": "Helmholtz Munich; Technical University of Munich"}],
   "license": "MIT",
   "keywords": ["mode of inheritance", "disease mechanism", "penetrance", "rare disease", "gene prioritisation", "dominant negative", "haploinsufficiency"],
   "related_identifiers": [
