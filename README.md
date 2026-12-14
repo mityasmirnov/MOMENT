@@ -73,11 +73,13 @@ moment build-labels examples/toy toy_labels.parquet
 ```python
 import pandas as pd
 print(pd.read_parquet("toy_labels.parquet")[["hgnc_id", "label_ad", "label_ar", "first_seen_ad", "label_mech_lof", "label_mech_gof"]])
-#  hgnc_id  label_ad  label_ar first_seen_ad  label_mech_lof  label_mech_gof
-#        1     False      True           NaT            True           False   <- one Definitive source is enough
-#        2      True     False    2021-05-01           False            True   <- two independent sources
+#    hgnc_id  label_ad  label_ar first_seen_ad  label_mech_lof  label_mech_gof
+# 0        1     False      True           NaT            True           False
+# 1        2      True     False    2021-05-01           False            True
 ```
-Gene 3 has only "limited" evidence and gets no label.
+Gene 1 is recessive because one Definitive source is enough; gene 2 is dominant because two independent sources agree. Gene 3 has only "limited" evidence and gets no label.
+
+The quick start is checked by a test (`pip install -e .[test] && pytest`), which runs these blocks and compares the output.
 
 Real data (dated public snapshots; every source mapped to current HGNC ids):
 ```bash
