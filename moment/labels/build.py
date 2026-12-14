@@ -79,12 +79,20 @@ def mechanism_labels(g2p: pd.DataFrame, clingen_hi3_hgnc=()) -> pd.DataFrame:
     return Mk
 
 
-def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=()):
+def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=None):
+    """genes: a moment.genes.GeneNamespace; if given, every source is mapped to current approved HGNC ids first."""
     ld = Path(label_dir)
     g2p = pd.read_csv(ld / "g2p_all_panels.csv")
     gencc_file = next(p for p in (ld / "gencc_submissions.tsv", *sorted(ld.glob("gencc_submissions*.tsv"))) if p.exists())
     gencc = pd.read_csv(gencc_file, sep="\t", usecols=["gene_curie", "classification_title", "moi_title", "submitter_title", "submitted_as_date"])
     pa = pd.read_csv(panelapp_tsv, sep="\t") if panelapp_tsv else None
+    if genes is not None:
+        sym = next((c for c in g2p.columns if c.lower() == "gene symbol"), None)
+        g2p["hgnc id"] = genes.resolve(g2p["hgnc id"], g2p[sym] if sym else None, "G2P")
+        gencc["gene_curie"] = genes.resolve(gencc["gene_curie"], name="GenCC")
+        if pa is not None:
+            pa["hgnc_id"] = genes.resolve(pa["hgnc_id"], pa.get("gene_symbol"), "PanelApp")
+        clingen_hi3_hgnc = [h for h in genes.resolve(clingen_hi3_hgnc, name="ClinGen HI3") if h]
     T = moi_labels(moi_evidence(g2p, gencc, pa)).merge(mechanism_labels(g2p, clingen_hi3_hgnc), on="hgnc_id", how="outer")
     for c in [x for x in T.columns if x.startswith("label_")]:
         T[c] = T[c].fillna(False).astype(bool)
