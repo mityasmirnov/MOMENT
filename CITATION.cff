@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use MOMENT, please cite it as below."
+title: "MOMENT: MOde, MEchanism and peNeTrance"
+abstract: "Gene-level annotation and calibrated prediction of mode of inheritance, disease mechanism, penetrance and phenotype from public curated sources."
+type: software
+authors:
+  - family-names: Smirnov
+    given-names: Dmitrii
+repository-code: "https://github.com/mityasmirnov/MOMENT"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-14"
+keywords:
+  - mode of inheritance
+  - disease mechanism
+  - penetrance
+  - rare disease
+  - gene prioritisation

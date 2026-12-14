@@ -1,0 +1,4 @@
+hgnc id,gene symbol,allelic requirement,confidence,molecular mechanism
+1,GENE1,biallelic_autosomal,definitive,loss of function
+2,GENE2,monoallelic_autosomal,moderate,gain of function
+3,GENE3,monoallelic_autosomal,limited,dominant negative

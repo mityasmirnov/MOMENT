@@ -57,12 +57,34 @@ A comparison with other MOI, mechanism, dosage and penetrance tools and resource
   - d. random cross-validation, only for comparison with earlier reports.
 - **Metrics:** AUC and PR-AUC per class, precision at the call threshold, calibration (Brier, ECE, reliability), all by gene-length and expression stratum; paired gene bootstrap against DOMINO; feature-family ablations with SHAP.
 
-## Install and use
+## Installation
 ```bash
-pip install -e .            # labels and features (PyPI name: moment-genes)
+git clone https://github.com/mityasmirnov/MOMENT && cd MOMENT
+pip install -e .            # labels and features (Python >= 3.10; PyPI name: moment-genes)
 pip install -e .[model]     # + LightGBM, CatBoost, scikit-learn, SHAP
-moment fetch-labels labels/2026-12-14/            # dated raw snapshots + MANIFEST.json (url, date, md5)
-moment build-labels labels/2026-12-14/ labels.parquet [--panelapp panelapp_gene_panel.tsv] [--clingen-hi3 hgnc_ids.txt]
+```
+
+## Usage
+Quick start on the bundled synthetic example (three made-up genes, no download needed):
+```bash
+moment build-labels examples/toy toy_labels.parquet
+# 2 genes; {'label_ad': 1, 'label_ar': 1, 'label_xl': 0, 'label_mech_lof': 1, 'label_mech_gof': 1, 'label_mech_dn': 0}
+```
+```python
+import pandas as pd
+print(pd.read_parquet("toy_labels.parquet")[["hgnc_id", "label_ad", "label_ar", "first_seen_ad", "label_mech_lof", "label_mech_gof"]])
+#  hgnc_id  label_ad  label_ar first_seen_ad  label_mech_lof  label_mech_gof
+#        1     False      True           NaT            True           False   <- one Definitive source is enough
+#        2      True     False    2021-05-01           False            True   <- two independent sources
+```
+Gene 3 has only "limited" evidence and gets no label.
+
+Real data (dated public snapshots; every source mapped to current HGNC ids):
+```bash
+moment fetch-labels labels/2026-12-14/        # raw snapshots + MANIFEST.json (url, date, checksum)
+moment build-labels labels/2026-12-14/ labels.parquet \
+    --hgnc hgnc_complete_set.txt --hgnc-withdrawn withdrawn.txt \
+    [--panelapp panelapp_gene_panel.tsv] [--clingen-hi3 hgnc_ids.txt]
 ```
 `moment.features.select(columns_tsv, tags=("label-free",))` picks the headline feature set from a gene table whose column dictionary carries leakage tags.
 
@@ -73,8 +95,14 @@ moment build-labels labels/2026-12-14/ labels.parquet [--panelapp panelapp_gene_
 ## Why the name
 MOMENT = **MO**de, **ME**chanism and pe**N**e**T**rance: the three things a clinician wants to know about a gene before reading a variant. The project started life as TOPH; it was renamed once it grew beyond inheritance. It is also the moment between finding a variant and knowing what to expect from it, which is exactly where MOMENT tries to help.
 
-## Licence and citation
+## Citation
+MOMENT is not published yet; until then please cite this repository (see [CITATION.cff](CITATION.cff)) and the sources you use (see [docs/LANDSCAPE.md](docs/LANDSCAPE.md) and the table above).
+
+## Licence and citation of inputs
 - Code: MIT. Input data keep their own licences: gnomAD (CC0); GenCC (CC0); PanelApp (Open Government Licence / its terms); Gene2Phenotype (EMBL-EBI terms); ClinGen (CC0); the embedding sources (see their repositories).
 - Please cite DOMINO (Quinodoz et al., Am J Hum Genet 2017) and the gnomAD v4 flagship paper (medRxiv 2026.03.23.26349081) when using the constraint features.
+
+## Contact
+Questions and issues: please open a GitHub issue.
 
 Author: Dmitrii Smirnov.
