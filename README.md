@@ -1,0 +1,71 @@
+# TOPH: Transmission Of Phenotype Heredity
+
+TOPH predicts, for every human gene, **how its disease is inherited** (autosomal dominant, autosomal recessive, X-linked) and **how its pathogenic variants act** (loss of function, gain of function, dominant negative). The output is calibrated probabilities with per-gene explanations (SHAP). It builds on DOMINO (Quinodoz et al. 2017). It is built for tools that need a mode of inheritance or a mechanism for genes without curated knowledge: variant classification (ACMG PM2 / PM3 / PVS1 thresholds), phenotype-driven gene ranking, and functional-evidence calibration.
+
+![TOPH schema](docs/toph_schema.png)
+
+## What goes in
+- **Gene features, one row per gene, joined on Ensembl / HGNC ids, never on symbols.** Every column carries a leakage tag (see below).
+  - Constraint: gnomAD v4 LOEUF, and the gnomAD v4 flagship scores LOEUF-MIS, Discovery Potential (DisPo) and OMELET (XGB stage).
+  - Gene embeddings reduced to 32 label-free principal components: functional omics (Brechtmann et al., via FuncRVP), ESM2, enformer, gene2vec; DNA language-model embeddings later.
+  - Gene structure and expression breadth.
+- **Labels:** dated snapshots of curated gene-disease sources, Gene2Phenotype, GenCC submissions, PanelApp England and PanelApp Australia (green genes), plus ClinGen haploinsufficiency for the mechanism head.
+
+## What comes out
+- **Inheritance head:** p(AD) and p(AR), trained as separate classifiers, so dual-mode genes can be high on both; an X-linked flag. A back-compatible score p(AD) / (p(AD) + p(AR)) keeps DOMINO-style cut-offs usable.
+- **Mechanism head:** p(LoF), p(GoF), p(DN), multi-label.
+- SHAP values per gene and per feature family; a model card with label snapshot dates, feature versions and validation metrics.
+
+## Labels: the rule
+- A gene is positive for a mode if **at least two independent sources** support it at Moderate or above, or one source at Definitive.
+  - GenCC submitters count separately; Gene2Phenotype's own GenCC copy is not counted twice.
+  - Semidominant counts as dominant and recessive.
+- `first_seen` = the earliest dated qualifying evidence: a GenCC submission date, or a PanelApp first-green / first-seen date. Gene2Phenotype's "date of last review" is not a first-seen date.
+- **Genes in no source are unlabelled, not negatives.**
+- Mechanism: Gene2Phenotype molecular mechanism (confidence Moderate or above) and ClinGen haploinsufficiency score 3 (loss of function); "undetermined" stays unlabelled.
+
+Current snapshot (Gene2Phenotype all panels and GenCC submissions; PanelApp to be added):
+
+| label | genes |
+|---|---|
+| dominant (AD) | 1,448 |
+| recessive (AR) | 2,351 |
+| X-linked | 201 |
+| loss of function | 2,086 |
+| gain of function | 161 |
+| dominant negative | 102 |
+
+## Leakage tags (why some strong features are not used)
+| tag | examples | use |
+|---|---|---|
+| label-free | gnomAD constraint, LOEUF-MIS, DisPo, OMELET-XGB, embeddings | headline model |
+| label-derived | Collins 2022 pHaplo / pTriplo, PEPPER / OMELET-LLM, DOMINO, MechPredict | ablation arms only (trained partly on the same curated gene sets) |
+| label-source | OMIM, Gene2Phenotype, GenCC, PanelApp, ClinGen | labels, never features |
+
+## Training and evaluation design
+- **Models:** LightGBM (monotone constraint on constraint metrics) and CatBoost, with nested tuning and isotonic calibration on inner out-of-fold predictions. Baselines: logistic regression with splines, the original 8-feature DOMINO LDA and the published DOMINO score, on the same splits.
+- **Splits** (all reported; a and b are the headline):
+  - a. gene-grouped cross-validation by paralogue family (no family on both sides);
+  - b. time split: train on labels seen up to year T, test on genes first labelled after T (T = 2019, 2021, 2023);
+  - c. a prospective set of recently published genes not yet in the databases, used only as a test;
+  - d. random cross-validation, only for comparison with earlier reports.
+- **Metrics:** AUC and PR-AUC per class, precision at the call threshold, calibration (Brier, ECE, reliability), all by gene-length and expression stratum; paired gene bootstrap against DOMINO; feature-family ablations with SHAP.
+
+## Install and use
+```bash
+pip install -e .            # labels and features
+pip install -e .[model]     # + LightGBM, CatBoost, scikit-learn, SHAP
+toph fetch-labels labels/2026-12-14/            # dated raw snapshots + MANIFEST.json (url, date, md5)
+toph build-labels labels/2026-12-14/ labels.parquet [--panelapp panelapp_gene_panel.tsv] [--clingen-hi3 hgnc_ids.txt]
+```
+`toph.features.select(columns_tsv, tags=("label-free",))` picks the headline feature set from a gene table whose column dictionary carries leakage tags.
+
+## Status
+- Labels: done (above).
+- Feature table, models and the score release: in progress. Scores will be published as a gene lookup table with a model card. Trained weights follow after review.
+
+## Licence and citation
+- Code: MIT. Input data keep their own licences: gnomAD (CC0); GenCC (CC0); PanelApp (Open Government Licence / its terms); Gene2Phenotype (EMBL-EBI terms); ClinGen (CC0); the embedding sources (see their repositories).
+- Please cite DOMINO (Quinodoz et al., Am J Hum Genet 2017) and the gnomAD v4 flagship paper (medRxiv 2026.03.23.26349081) when using the constraint features.
+
+Author: Dmitrii Smirnov.

@@ -1,0 +1,27 @@
+import pandas as pd
+
+from toph.labels.build import mechanism_labels, moi_evidence, moi_labels
+
+
+def _g2p():
+    return pd.DataFrame({"hgnc id": ["1", "2", "3"], "allelic requirement": ["biallelic_autosomal", "monoallelic_autosomal", "monoallelic_autosomal"],
+                         "confidence": ["definitive", "moderate", "limited"], "molecular mechanism": ["loss of function", "gain of function", "dominant negative"]})
+
+
+def _gencc():
+    return pd.DataFrame({"gene_curie": ["HGNC:2", "HGNC:2"], "classification_title": ["Strong", "Definitive"], "moi_title": ["Autosomal dominant", "Semidominant"],
+                         "submitter_title": ["Orphanet", "G2P"], "submitted_as_date": ["2021-05-01", "2020-01-01"]})
+
+
+def test_moi_rule():
+    M = moi_labels(moi_evidence(_g2p(), _gencc())).set_index("hgnc_id")
+    assert M.loc[1, "label_ar"]                      # one Definitive source is enough
+    assert M.loc[2, "label_ad"]                      # G2P moderate + Orphanet strong = 2 sources
+    assert str(M.loc[2, "first_seen_ad"])[:10] == "2021-05-01"   # G2P's GenCC copy is not counted, so 2020 is not used
+    assert 3 not in M.index or not M.loc[3, "label_ad"]          # 'limited' does not count
+
+
+def test_mechanism():
+    K = mechanism_labels(_g2p(), clingen_hi3_hgnc=["HGNC:4"]).set_index("hgnc_id")
+    assert K.loc[1, "label_mech_lof"] and K.loc[2, "label_mech_gof"] and K.loc[4, "label_mech_lof"]
+    assert 3 not in K.index                          # 'limited' confidence is not used
