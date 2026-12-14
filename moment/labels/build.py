@@ -79,11 +79,11 @@ def mechanism_labels(g2p: pd.DataFrame, clingen_hi3_hgnc=()) -> pd.DataFrame:
     return Mk
 
 
-def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=None):
+def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=None, g2p_csv=None, gencc_tsv=None):
     """genes: a moment.genes.GeneNamespace; if given, every source is mapped to current approved HGNC ids first."""
     ld = Path(label_dir)
-    g2p = pd.read_csv(ld / "g2p_all_panels.csv")
-    gencc_file = next(p for p in (ld / "gencc_submissions.tsv", *sorted(ld.glob("gencc_submissions*.tsv"))) if p.exists())
+    g2p = pd.read_csv(g2p_csv or ld / "g2p_all_panels.csv")
+    gencc_file = gencc_tsv or next(p for p in (ld / "gencc_submissions.tsv", *sorted(ld.glob("gencc_submissions*.tsv"))) if p.exists())
     gencc = pd.read_csv(gencc_file, sep="\t", usecols=["gene_curie", "classification_title", "moi_title", "submitter_title", "submitted_as_date"])
     pa = pd.read_csv(panelapp_tsv, sep="\t") if panelapp_tsv else None
     if genes is not None:

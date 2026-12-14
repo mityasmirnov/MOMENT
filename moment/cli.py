@@ -14,6 +14,8 @@ def main(argv=None):
     b.add_argument("label_dir"); b.add_argument("out_parquet")
     b.add_argument("--panelapp", help="PanelApp gene x panel TSV (hgnc_id, source, confidence_level, mode_of_inheritance, first_green, first_seen)")
     b.add_argument("--clingen-hi3", help="text file with HGNC ids of ClinGen haploinsufficiency score 3 genes")
+    b.add_argument("--g2p", help="G2P all-panels CSV (default: <label_dir>/g2p_all_panels.csv)")
+    b.add_argument("--gencc", help="GenCC submissions TSV (default: <label_dir>/gencc_submissions*.tsv)")
     b.add_argument("--hgnc", help="HGNC hgnc_complete_set.txt: map every source to current approved HGNC ids (recommended)")
     b.add_argument("--hgnc-withdrawn", help="HGNC withdrawn.txt: follow merged / withdrawn ids to their current gene")
     a = ap.parse_args(argv)
@@ -22,7 +24,7 @@ def main(argv=None):
     else:
         hi3 = open(a.clingen_hi3).read().split() if a.clingen_hi3 else ()
         ns = GeneNamespace(a.hgnc, a.hgnc_withdrawn) if a.hgnc else None
-        T = build.build(a.label_dir, a.out_parquet, a.panelapp, hi3, ns)
+        T = build.build(a.label_dir, a.out_parquet, a.panelapp, hi3, ns, a.g2p, a.gencc)
         print(len(T), "genes;", {c: int(T[c].sum()) for c in T.columns if c.startswith("label_")})
 
 
