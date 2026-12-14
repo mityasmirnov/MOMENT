@@ -12,8 +12,11 @@ MOMENT predicts, for every human gene, **how its disease is inherited** (autosom
 - **Labels:** dated snapshots of curated gene-disease sources, Gene2Phenotype, GenCC submissions, PanelApp England and PanelApp Australia (green genes), plus ClinGen haploinsufficiency for the mechanism head.
 
 ## What comes out
-- **Inheritance head:** p(AD) and p(AR), trained as separate classifiers, so dual-mode genes can be high on both; an X-linked flag. A back-compatible score p(AD) / (p(AD) + p(AR)) keeps DOMINO-style cut-offs usable.
-- **Mechanism head:** p(LoF), p(GoF), p(DN), multi-label.
+For each gene and question, the curated value with its source where one exists, and a calibrated prediction everywhere.
+- **Mode of inheritance:** p(AD) and p(AR), trained as separate classifiers, so dual-mode genes can be high on both; p(X-linked). Location (chrX, mtDNA, mitochondrial proteome) is a feature, not the label: not every chrX gene acts X-linked, and most nuclear mitochondrial genes are AD or AR. A back-compatible score p(AD) / (p(AD) + p(AR)) keeps DOMINO-style cut-offs usable.
+- **Mechanism:** p(LoF), p(GoF), p(DN), p(hypomorph), multi-label.
+- **Penetrance:** complete / incomplete where curated; predicted only once enough curated genes exist.
+- **Phenotype:** affected organ systems (HPO top-level branches).
 - SHAP values per gene and per feature family; a model card with label snapshot dates, feature versions and validation metrics.
 
 ## Labels: the rule
