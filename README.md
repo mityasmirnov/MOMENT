@@ -132,7 +132,7 @@ This repository ships code and documentation only; no input data are redistribut
 
 **GTEx acknowledgement.** The data used for the analyses described in this manuscript were obtained from the GTEx Portal on 12/13/2026. GTEx-derived values that are redistributed must be the current release or be marked as not reflecting it. Protein tissue-specificity scores come from the supplement of Jiang et al. 2020 and are not redistributed with this repository or its releases.
 
-**What a data release will contain.** Gene-level model outputs (predictions) and curated-versus-predicted flags. Values that depend on restricted sources (PanelApp England: non-commercial terms; OMIM-derived annotation) are published only after that is settled with the owner; the first GitHub release (v0.1.0) is code and documentation only.
+**What a data release will contain.** Gene-level model outputs (predictions) and curated-versus-predicted flags. Values that depend on restricted sources (PanelApp England: non-commercial terms; OMIM-derived annotation) are published only after that is settled with the owner; the first GitHub release (v0.2.0) is code and documentation only.
 
 ## Contact
 Questions and issues: please open a GitHub issue.
