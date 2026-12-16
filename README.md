@@ -43,7 +43,7 @@ Current snapshot (Gene2Phenotype all panels and GenCC submissions; PanelApp to b
 |---|---|---|
 | label-free | gnomAD constraint, LOEUF-MIS, DisPo, OMELET-XGB, embeddings | headline model |
 | label-derived | Collins 2022 pHaplo / pTriplo, PEPPER / OMELET-LLM, DOMINO, MechPredict | ablation arms only (trained partly on the same curated gene sets) |
-| label-source | OMIM, Gene2Phenotype, GenCC, PanelApp, ClinGen | labels, never features |
+| label-source | Gene2Phenotype, GenCC, PanelApp, HPO inheritance annotations, ClinGen, DisMech, Badonyi & Marsh | labels, never features |
 
 ## Related tools
 A comparison with other MOI, mechanism, dosage and penetrance tools and resources (labels, features, models, licences) is in [docs/LANDSCAPE.md](docs/LANDSCAPE.md); which of their features MOMENT uses is in [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md).

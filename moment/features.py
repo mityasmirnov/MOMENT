@@ -1,7 +1,7 @@
 """Feature selection from a gene-prior table with a column dictionary (COLUMNS.tsv: column, leakage_tag, ...).
 
 Leakage tags:
-- label-source: curated knowledge (OMIM, G2P, GenCC, PanelApp, ClinGen); never a feature against overlapping labels.
+- label-source: curated knowledge (G2P, GenCC, PanelApp, HPO annotations, ClinGen, DisMech); never a feature against overlapping labels.
 - label-derived: models trained on such labels (DOMINO, Collins pHaplo / pTriplo, PEPPER, MechPredict); only as an ablated arm.
 - label-free: allowed (gnomAD constraint, LOEUF-MIS, DisPo, OMELET-XGB, embeddings).
 """
