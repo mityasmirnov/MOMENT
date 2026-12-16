@@ -91,6 +91,21 @@ def build_table(labels, features, columns, complete_set, priors_parquet, run_dir
     return T
 
 
+def serve(predictions, labels):
+    """Serving table: per gene and question, the curated value where the gene is curated for that kind of question, otherwise the
+    calibrated prediction, with an explicit source flag. Curated = the gene carries a curated label for that question group
+    (inheritance, mechanism, penetrance); value 1.0 / 0.0 = curated positive / curated not-this-mode. Predicted = a model fitted
+    to the curated genes of that question (never one that saw this gene's label)."""
+    L = labels.copy(); L["hgnc_id"] = L["hgnc_id"].astype(int)
+    out = predictions[[c for c in predictions.columns if not c.startswith("moment_oof_") and not c.startswith("moment_p_")]].copy()
+    for head, (uni, pos) in train.heads(L).items():
+        cur = pd.Series(pos.astype(float).to_numpy(), index=L["hgnc_id"].to_numpy())[uni.to_numpy()]
+        out[f"moment_source_{head}"] = np.where(out["hgnc_id"].isin(cur.index), "curated", "predicted")
+        out[f"moment_value_{head}"] = np.where(out[f"moment_source_{head}"] == "curated", out["hgnc_id"].map(cur), predictions[f"moment_p_{head}"]).astype("float32")
+        out[f"moment_oof_p_{head}"] = predictions[f"moment_p_{head}"].where(out[f"moment_source_{head}"] == "curated")  # out-of-fold evaluation value for curated genes
+    return out
+
+
 if __name__ == "__main__":  # self-check on a toy table
     keys = pd.DataFrame({"hgnc_id": [1, 2, 3], "symbol": list("ABC")})
     L = pd.DataFrame({"hgnc_id": [1, 2], "label_ad": [True, False], "label_ar": [False, True], "label_xl": [False, False], "label_mt": [False, False],
@@ -100,4 +115,11 @@ if __name__ == "__main__":  # self-check on a toy table
     assert list(T["moment_oof_moi_ad"]) == [True, True, False]
     assert np.allclose(T["moment_p_moi_ad"], [0.7, 0.2, 0.5]), T["moment_p_moi_ad"]   # labelled genes: OOF mean, not the final model
     assert list(T["moment_moi_annotated"]) == ["AD", "AR", ""] and T["moment_run_id"].eq("t").all()
+    Tp = T.copy()
+    for m in ("moi_ar", "moi_xl", "mech_lof", "mech_gof", "mech_dn", "mech_hypo", "penetrance_incomplete"):
+        Tp[f"moment_p_{m}"] = 0.5; Tp[f"moment_oof_{m}"] = False
+    L2 = L.assign(penetrance_incomplete_sources=[None, None], penetrance_complete_sources=["x", None])
+    V = serve(Tp, L2)
+    assert list(V["moment_source_moi_ad"]) == ["curated", "curated", "predicted"] and list(V["moment_value_moi_ad"]) == [1.0, 0.0, np.float32(0.5)]
+    assert V["moment_source_mech_lof"].eq("predicted").all() and V["moment_source_penetrance_incomplete"].tolist() == ["curated", "predicted", "predicted"]
     print("ok")

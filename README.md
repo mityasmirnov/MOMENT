@@ -46,7 +46,7 @@ Current snapshot (Gene2Phenotype all panels and GenCC submissions; PanelApp to b
 | label-source | OMIM, Gene2Phenotype, GenCC, PanelApp, ClinGen | labels, never features |
 
 ## Related tools
-A comparison with other MOI, mechanism, dosage and penetrance tools and resources (labels, features, models, licences) is in [docs/LANDSCAPE.md](docs/LANDSCAPE.md).
+A comparison with other MOI, mechanism, dosage and penetrance tools and resources (labels, features, models, licences) is in [docs/LANDSCAPE.md](docs/LANDSCAPE.md); which of their features MOMENT uses is in [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md).
 
 ## Training and evaluation design
 - **Models:** LightGBM (monotone constraint on constraint metrics) and CatBoost, with nested tuning and isotonic calibration on inner out-of-fold predictions. Baselines: logistic regression with splines, the original 8-feature DOMINO LDA and the published DOMINO score, on the same splits.
