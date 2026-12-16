@@ -1,0 +1,120 @@
+"""MOMENT fits: one calibrated LightGBM classifier per question (head), evaluated by nested gene-grouped cross-validation.
+
+Per head: genes with a label for that question form the universe (unlabelled genes are never negatives).
+Outer loop: StratifiedGroupKFold (5 folds x n repeats, random seeds recorded) with genes grouped by HGNC gene group,
+so a gene family is never on both sides. Inner loop (training part only): a small random hyperparameter search scored
+by grouped out-of-fold AUPRC, then isotonic calibration fitted on the inner out-of-fold predictions of the chosen setting.
+Metrics on each outer test fold: AUPRC, AUROC, Brier, ECE (10 bins), F1 at 0.5, prevalence. SHAP on a model fitted to all
+labelled genes (mean |SHAP| per feature and per feature family).
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+
+def heads(L: pd.DataFrame) -> dict:
+    """head -> (gene universe mask, positive mask)."""
+    moi = L[["label_ad", "label_ar", "label_xl", "label_mt"]].any(axis=1)
+    mech = L[[c for c in L if c.startswith("label_mech_")]].any(axis=1)
+    inc = L.get("penetrance_incomplete_sources", pd.Series(index=L.index, dtype=object)).notna()
+    com = L.get("penetrance_complete_sources", pd.Series(index=L.index, dtype=object)).notna()
+    H = {f"moi_{m}": (moi, L[f"label_{m}"]) for m in ("ad", "ar", "xl")}
+    H.update({f"mech_{m}": (mech, L[f"label_mech_{m}"]) for m in ("lof", "gof", "dn", "hypo")})
+    H["penetrance_incomplete"] = (inc | com, inc)
+    return H
+
+
+def gene_groups(complete_set) -> pd.Series:
+    H = pd.read_csv(complete_set, sep="\t", dtype=str, usecols=["hgnc_id", "status", "gene_group_id"])
+    H = H[H.status == "Approved"]
+    g = H["gene_group_id"].fillna("").str.split("|").str[0]
+    key = pd.to_numeric(H["hgnc_id"].str[5:]).astype(int)
+    return pd.Series(np.where(g == "", "single_" + key.astype(str), "group_" + g), index=key)
+
+
+def ece(y, p, bins=10):
+    idx = np.minimum((p * bins).astype(int), bins - 1)
+    return float(sum(abs(y[idx == b].mean() - p[idx == b].mean()) * (idx == b).mean() for b in range(bins) if (idx == b).any()))
+
+
+def _metrics(y, p):
+    from sklearn.metrics import average_precision_score, brier_score_loss, f1_score, roc_auc_score
+    return {"auprc": average_precision_score(y, p), "auroc": roc_auc_score(y, p), "brier": brier_score_loss(y, p),
+            "ece": ece(y, p), "f1_at_0.5": f1_score(y, p >= 0.5), "prevalence": float(y.mean()), "n": int(len(y))}
+
+
+def _search_space(rng, n):
+    for _ in range(n):
+        yield {"n_estimators": int(rng.choice([200, 400, 800])), "learning_rate": float(rng.choice([0.02, 0.05])),
+               "num_leaves": int(rng.choice([15, 31, 63])), "min_child_samples": int(rng.choice([10, 20, 40])),
+               "colsample_bytree": float(rng.choice([0.3, 0.5, 0.8])), "subsample": 0.8, "subsample_freq": 1,
+               "reg_lambda": float(rng.choice([0.0, 1.0, 5.0]))}
+
+
+def _oof(X, y, g, params, seed, folds=3, threads=8):
+    from lightgbm import LGBMClassifier
+    from sklearn.model_selection import StratifiedGroupKFold
+    p = np.zeros(len(y))
+    for tr, te in StratifiedGroupKFold(folds, shuffle=True, random_state=seed).split(X, y, g):
+        m = LGBMClassifier(**params, random_state=seed, n_jobs=threads, verbose=-1).fit(X.iloc[tr], y[tr])
+        p[te] = m.predict_proba(X.iloc[te])[:, 1]
+    return p
+
+
+def fit_calibrated(X, y, g, seed, n_search=8, threads=8):
+    """Inner search + isotonic calibration on inner OOF; returns (model, calibrator, params)."""
+    from lightgbm import LGBMClassifier
+    from sklearn.isotonic import IsotonicRegression
+    from sklearn.metrics import average_precision_score
+    rng = np.random.default_rng(seed)
+    best = max(((average_precision_score(y, o := _oof(X, y, g, prm, seed, threads=threads)), prm, o) for prm in _search_space(rng, n_search)), key=lambda t: t[0])
+    _, params, oof = best
+    iso = IsotonicRegression(out_of_bounds="clip", y_min=0, y_max=1).fit(oof, y)
+    model = LGBMClassifier(**params, random_state=seed, n_jobs=threads, verbose=-1).fit(X, y)
+    return model, iso, params
+
+
+def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None):
+    from sklearn.model_selection import StratifiedGroupKFold
+    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
+    L = pd.read_parquet(labels); F = pd.read_parquet(features); C = pd.read_csv(columns, sep="\t")
+    cols = C[C["leakage_tag"].astype(str).str.startswith("label-free")]["column"].tolist()
+    fam = dict(zip(C["column"], C["family"]))
+    L["hgnc_id"] = L["hgnc_id"].astype(int); F["hgnc_id"] = F["hgnc_id"].astype(int)
+    D = L.merge(F[["hgnc_id"] + cols], on="hgnc_id", how="left")
+    groups = gene_groups(complete_set).reindex(D["hgnc_id"]).fillna("single_x").to_numpy()
+    seeds = list(np.random.default_rng(seed).integers(0, 2**31 - 1, size=repeats)) if seed is not None else \
+        [int(s) for s in np.random.SeedSequence().generate_state(repeats)]
+    summary, oof_rows = {"seeds": [int(s) for s in seeds], "features": len(cols), "heads": {}}, []
+    for name, (uni, pos) in heads(D).items():
+        if only and name not in only:
+            continue
+        idx = np.flatnonzero(uni.to_numpy())
+        X, y, g = D.iloc[idx][cols].reset_index(drop=True), pos.to_numpy()[idx].astype(int), groups[idx]
+        X.columns = [f"f{i}" for i in range(len(cols))]  # LightGBM rejects some characters (e.g. 'GO:'); SHAP maps back by position
+        folds = []
+        for s in seeds:
+            for k, (tr, te) in enumerate(StratifiedGroupKFold(5, shuffle=True, random_state=int(s)).split(X, y, g)):
+                model, iso, params = fit_calibrated(X.iloc[tr], y[tr], g[tr], int(s), n_search, threads)
+                p = iso.predict(model.predict_proba(X.iloc[te])[:, 1])
+                folds.append({"seed": int(s), "fold": k, **_metrics(y[te], p), "params": params})
+                oof_rows.append(pd.DataFrame({"head": name, "seed": int(s), "hgnc_id": D["hgnc_id"].to_numpy()[idx][te], "y": y[te], "p": p}))
+        M = pd.DataFrame(folds)
+        summary["heads"][name] = {"n_genes": int(len(y)), "n_pos": int(y.sum()), **{m: {"mean": float(M[m].mean()), "ci95": [float(M[m].quantile(.025)), float(M[m].quantile(.975))]}
+                                                                                   for m in ("auprc", "auroc", "brier", "ece", "f1_at_0.5")}, "prevalence": float(y.mean())}
+        M.to_csv(out / f"folds_{name}.tsv", sep="\t", index=False)
+        # SHAP on a model fitted to all labelled genes for this head
+        import shap
+        model, _, _ = fit_calibrated(X, y, g, int(seeds[0]), n_search, threads)
+        sv = shap.TreeExplainer(model).shap_values(X)
+        sv = sv[1] if isinstance(sv, list) else sv
+        imp = pd.DataFrame({"feature": cols, "family": [fam.get(c, "") for c in cols], "mean_abs_shap": np.abs(sv).mean(axis=0)})
+        imp.sort_values("mean_abs_shap", ascending=False).to_csv(out / f"shap_{name}.tsv", sep="\t", index=False)
+        imp.groupby("family")["mean_abs_shap"].sum().sort_values(ascending=False).to_csv(out / f"shap_family_{name}.tsv", sep="\t")
+        print(name, json.dumps({k: summary["heads"][name][k] for k in ("n_genes", "n_pos", "auprc", "auroc", "ece")}), flush=True)
+    if oof_rows:
+        pd.concat(oof_rows).to_parquet(out / "oof_predictions.parquet", index=False)
+    (out / "summary.json").write_text(json.dumps(summary, indent=1))
+    return summary
