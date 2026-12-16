@@ -102,6 +102,7 @@ MOMENT is not published yet; until then please cite this repository (see [CITATI
 
 ## Licence and citation of inputs
 - Code: MIT. Input data keep their own licences: gnomAD (CC0); GenCC (CC0); PanelApp (Open Government Licence / its terms); Gene2Phenotype (EMBL-EBI terms); ClinGen (CC0); the embedding sources (see their repositories).
+- GTEx: tissue-specificity features use data from the GTEx Portal (terms: https://gtexportal.org/home/license). The data used for the analyses described in this manuscript were obtained from the GTEx Portal on 12/13/2026. If GTEx-derived values are redistributed, they must be the current release or be marked as not reflecting it. Protein tissue-specificity scores come from the supplement of Jiang et al. 2020 (Cell, doi 10.1016/j.cell.2020.08.036, © Elsevier, all rights reserved); they are used for model training only and are not redistributed with this repository or its releases.
 - Please cite DOMINO (Quinodoz et al., Am J Hum Genet 2017) and the gnomAD v4 flagship paper (medRxiv 2026.03.23.26349081) when using the constraint features.
 
 ## Contact
