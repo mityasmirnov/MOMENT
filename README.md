@@ -100,10 +100,39 @@ MOMENT = **MO**de, **ME**chanism and pe**N**e**T**rance: the three things a clin
 ## Citation
 MOMENT is not published yet; until then please cite this repository (see [CITATION.cff](CITATION.cff)) and the sources you use (see [docs/LANDSCAPE.md](docs/LANDSCAPE.md) and the table above).
 
-## Licence and citation of inputs
-- Code: MIT. Input data keep their own licences: gnomAD (CC0); GenCC (CC0); PanelApp (Open Government Licence / its terms); Gene2Phenotype (EMBL-EBI terms); ClinGen (CC0); the embedding sources (see their repositories).
-- GTEx: tissue-specificity features use data from the GTEx Portal (terms: https://gtexportal.org/home/license). The data used for the analyses described in this manuscript were obtained from the GTEx Portal on 12/13/2026. If GTEx-derived values are redistributed, they must be the current release or be marked as not reflecting it. Protein tissue-specificity scores come from the supplement of Jiang et al. 2020 (Cell, doi 10.1016/j.cell.2020.08.036, © Elsevier, all rights reserved); they are used for model training only and are not redistributed with this repository or its releases.
-- Please cite DOMINO (Quinodoz et al., Am J Hum Genet 2017) and the gnomAD v4 flagship paper (medRxiv 2026.03.23.26349081) when using the constraint features.
+## Data sources
+This repository ships code and documentation only; no input data are redistributed here. Licences below were read on each source's own page on 2026-12-16 (quotes and URLs: [docs/SOURCE_LICENCES.md](docs/SOURCE_LICENCES.md)); "not found" means no licence statement was on the pages we could read.
+
+| Source | Version used | Licence as stated | Used for | Link | Citation |
+|---|---|---|---|---|---|
+| Gene2Phenotype | all-panel download, 2026-12-14 | none named; "freely available", EMBL-EBI Terms of Use apply | labels (MOI, mechanism) | [ebi.ac.uk/gene2phenotype](https://www.ebi.ac.uk/gene2phenotype/) | Hunt et al., J Mol Biol 2026, doi 10.1016/j.jmb.2026.169768 |
+| GenCC | submissions, 2026-11-07 | CC0 1.0 | labels (MOI) | [thegencc.org](https://thegencc.org/) | DiStefano et al., Genet Med 2022, doi 10.1016/j.gim.2022.04.017 |
+| PanelApp England | snapshot 2026-12-14 | PanelApp Terms of Use (Dec 2019): no commercial use "including any commercial research"; "download extracts" only | labels (MOI) | [panelapp.genomicsengland.co.uk](https://panelapp.genomicsengland.co.uk/) | Martin et al., Nat Genet 2019, doi 10.1038/s41588-019-0528-2 |
+| PanelApp Australia | snapshot 2026-11-26 | not found | labels (MOI) | [panelapp-aus.org](https://panelapp-aus.org/) | Stark et al., Am J Hum Genet 2021 |
+| HPO annotations | release 2026-09-01 | freely available: cite, show version / date, do not alter files | labels (inheritance terms) | [hpo.jax.org](https://hpo.jax.org/) | HPO publications listed on the site |
+| ClinGen dosage and validity | 2026-11-05 / 2026-12-13 | CC0 1.0 | labels (haploinsufficiency) | [clinicalgenome.org](https://www.clinicalgenome.org/) | ClinGen, attribution and access date requested |
+| DisMech | v0.1.50 | code BSD-3-Clause; site CC BY 4.0; bulk-data licence "not settled yet" | labels (mechanism, penetrance), derived values only | [dismech.monarchinitiative.org](https://dismech.monarchinitiative.org/) | release tag and URL |
+| Badonyi and Marsh 2024 | OSF z4dcp, table S1 | CC BY 4.0 | labels (mechanism of dominant genes) | [osf.io/z4dcp](https://osf.io/z4dcp/) | doi 10.1371/journal.pone.0307312 |
+| HGNC | complete set 2026-11-07 | CC0 | gene identifiers | [genenames.org](https://www.genenames.org/) | Seal et al., Nucleic Acids Res 2026 |
+| gnomAD | v2.1.1 and v4 constraint | CC0 (primary data) | features | [gnomad.broadinstitute.org](https://gnomad.broadinstitute.org/) | Chen et al., Nature 2024, doi 10.1038/s41586-023-06045-0 |
+| gnomAD v4 flagship repository (s_het, GeneBayes feature table) | commit 47ad465 | repository MIT; data files not separately licensed | features | [github.com/atgu/gnomAD_v4_flagship_paper](https://github.com/atgu/gnomAD_v4_flagship_paper) | medRxiv doi 10.64898/2026.03.23.26349081 |
+| STRING | v12.0 | CC BY 4.0 | features (interaction network) | [string-db.org](https://string-db.org/) | STRING publication (Cite page) |
+| UniProt | downloads 2026-11-04 | CC BY 4.0 | features (localisation, protein properties) | [uniprot.org](https://www.uniprot.org/) | UniProt Consortium |
+| Complex Portal | 2026-10-29 | not found | features (complexes) | [ebi.ac.uk/complexportal](https://www.ebi.ac.uk/complexportal/) | Complex Portal publication |
+| MitoCarta 3.0 | 2026-11-13 | not found | features (mitochondrial localisation) | [broadinstitute.org/mitocarta](https://www.broadinstitute.org/mitocarta) | Rath et al., Nucleic Acids Res 2021 |
+| UCSC phyloP 100-way | hg38, 2026-11-19 | "No license is needed for the data files" | features (conservation) | [hgdownload.soe.ucsc.edu](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/) | UCSC Genome Browser; Pollard et al. |
+| Ensembl | release 116 | no restrictions on access or use | features (transcript structure) | [ensembl.org](https://www.ensembl.org/) | Ensembl |
+| GENCODE Ribo-seq ORFs, UTRannotator | 2026-12-16 | not found / repository MIT | features (tested, not in the headline set) | [gencodegenes.org](https://www.gencodegenes.org/pages/riboseq_orfs/) | Mudge et al., Nat Biotechnol 2022 |
+| Gene embeddings from functional omics (funcRVP) | repository state 2026-03-01 | repository MIT; no statement on the embedding files | features (32 principal components) | [github.com/gagneurlab/funcRVP](https://github.com/gagneurlab/funcRVP) | funcRVP repository |
+| CellGemma gene embeddings | google/cellgemma-e4b, last layer | Gemma model terms not checked | features (32 principal components) | [huggingface.co/google](https://huggingface.co/google) | model card |
+| Collins et al. 2022 (pHaplo / pTriplo) | Zenodo 6347673 | CC BY 4.0 | comparison only | [doi 10.5281/zenodo.6347673](https://doi.org/10.5281/zenodo.6347673) | Collins et al., Cell 2022 |
+| GTEx | portal data, 2026-12-13 | GTEx Portal terms: acknowledge, keep current or say it is not | features (RNA tissue specificity) | [gtexportal.org/home/license](https://gtexportal.org/home/license) | see below |
+| Jiang et al. 2020 (supplement) | Cell 2020 | Elsevier, all rights reserved | features (protein tissue specificity), training only, not redistributed | [doi 10.1016/j.cell.2020.08.036](https://doi.org/10.1016/j.cell.2020.08.036) | Jiang et al., Cell 2020 |
+| OMIM | not used directly | OMIM Use Agreement forbids copying and distributing OMIM data | OMIM-derived annotations appear inside the HPO and PanelApp files | [omim.org](https://omim.org/) | OMIM, as the agreement asks |
+
+**GTEx acknowledgement.** The data used for the analyses described in this manuscript were obtained from the GTEx Portal on 12/13/2026. GTEx-derived values that are redistributed must be the current release or be marked as not reflecting it. Protein tissue-specificity scores come from the supplement of Jiang et al. 2020 and are not redistributed with this repository or its releases.
+
+**What a data release will contain.** Gene-level model outputs (predictions) and curated-versus-predicted flags. Values that depend on restricted sources (PanelApp England: non-commercial terms; OMIM-derived annotation) are published only after that is settled with the owner; the first GitHub release (v0.1.0) is code and documentation only.
 
 ## Contact
 Questions and issues: please open a GitHub issue.
