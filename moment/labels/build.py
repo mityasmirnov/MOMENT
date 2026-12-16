@@ -7,7 +7,7 @@ first_seen_<moi> = earliest qualifying dated evidence (GenCC submission date, Pa
 'date of last review' is not a first-seen date. Genes in no source are UNLABELLED, not negatives. Location (chrX, mtDNA) is never used as a label.
 
 Mechanism labels (LoF / GoF / DN / hypomorph, multi-label): G2P molecular mechanism (confidence >= moderate), ClinGen haploinsufficiency 3 (LoF),
-DisMech functional impact (hypermorphic and neomorphic count as GoF; partial loss of function = hypomorph). evidence_mech_<m> marks genes with a
+DisMech functional impact (hypermorphic and neomorphic count as GoF; partial loss of function = hypomorph), Badonyi & Marsh 2024 curated dominant genes. evidence_mech_<m> marks genes with a
 direct-evidence source; G2P mechanisms 'inferred' from variant consequence are weak labels. 'undetermined' is unlabelled.
 
 Penetrance (annotation only): sources reporting complete / incomplete penetrance (HPO, G2P, PanelApp, DisMech).
@@ -105,7 +105,14 @@ def clingen_dosage(tsv) -> pd.DataFrame:
                          "hi": d["Haploinsufficiency Score"], "ts": d["Triplosensitivity Score"]})
 
 
-def mechanism_labels(g2p: pd.DataFrame, clingen_hi3_hgnc=(), dismech_impact: pd.DataFrame | None = None) -> pd.DataFrame:
+def badonyi_marsh(csv) -> pd.DataFrame:
+    """Badonyi & Marsh 2024 curated dominant-gene mechanisms (supplement table S1: gene, class lof / dn / gof, pmid, evidence line).
+    The file mixes encodings; latin-1 reads every byte (only the free-text column is affected)."""
+    d = pd.read_csv(csv, encoding="latin-1")
+    return pd.DataFrame({"hgnc_id": None, "gene_symbol": d["gene"], "mech": d["class"].str.lower()})
+
+
+def mechanism_labels(g2p: pd.DataFrame, clingen_hi3_hgnc=(), dismech_impact: pd.DataFrame | None = None, bm: pd.DataFrame | None = None) -> pd.DataFrame:
     """Multi-label mechanism per gene. label_mech_<m>: any source; evidence_mech_<m>: a source with direct evidence
     (G2P 'evidence' support, ClinGen HI 3, DisMech); G2P 'inferred' (from variant consequence) is a weak label only."""
     g = g2p[g2p["confidence"].str.lower().isin(STRENGTH)]
@@ -114,6 +121,8 @@ def mechanism_labels(g2p: pd.DataFrame, clingen_hi3_hgnc=(), dismech_impact: pd.
     K += [(h, "lof", "ClinGen HI 3", True) for h in clingen_hi3_hgnc]
     if dismech_impact is not None:
         K += [(h, DISMECH_MECH[c], "DisMech", True) for h, c in zip(dismech_impact["hgnc_id"], dismech_impact["functional_impact_category"]) if c in DISMECH_MECH]
+    if bm is not None:
+        K += [(h, m, "Badonyi-Marsh", True) for h, m in zip(bm["hgnc_id"], bm["mech"]) if m in MECHS]
     Kd = pd.DataFrame(K, columns=["hgnc_id", "mech", "source", "evidence"])
     Kd["hgnc_id"] = hgnc_num(Kd["hgnc_id"])
     Kd = Kd.dropna(subset=["hgnc_id"])
@@ -125,6 +134,16 @@ def mechanism_labels(g2p: pd.DataFrame, clingen_hi3_hgnc=(), dismech_impact: pd.
         Mk[f"label_mech_{c}"] = Mk[f"mech_{c}_sources"].notna() if f"mech_{c}_sources" in Mk else False
         Mk[f"evidence_mech_{c}"] = Mk.get(f"evidence_mech_{c}", pd.Series(False, index=Mk.index)).fillna(False).astype(bool)
     return Mk
+
+
+def olida_annotations(combinations: pd.DataFrame) -> pd.DataFrame:
+    """Oligogenic (digenic) involvement per gene from OLIDA combinations: hgnc_id (as 'HGNC:n'), number of combinations, and
+    number with OLIDA final confidence >= 1. OLIDA is CC BY-NC: internal annotation, not for redistribution under MIT."""
+    c = combinations.assign(hgnc_id=combinations["genes_hgnc_id"].fillna("").str.split(";")).explode("hgnc_id")
+    c["hgnc_id"] = c["hgnc_id"].str.strip()
+    c = c[c["hgnc_id"].str.startswith("HGNC:")]
+    c["supported"] = pd.to_numeric(c["finalmeta"], errors="coerce").fillna(0) >= 1
+    return c.groupby("hgnc_id").agg(olida_combinations=("olida_id", "nunique"), olida_combinations_supported=("supported", "sum")).reset_index()
 
 
 def penetrance_annotations(hpo_ann=None, g2p=None, panelapp=None, dismech_pen=None, dismech_gene=None) -> pd.DataFrame:
@@ -151,11 +170,13 @@ def penetrance_annotations(hpo_ann=None, g2p=None, panelapp=None, dismech_pen=No
 
 
 def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=None, g2p_csv=None, gencc_tsv=None,
-          hpo_dir=None, clingen_dosage_tsv=None, dismech_dir=None):
+          hpo_dir=None, clingen_dosage_tsv=None, dismech_dir=None, badonyi_marsh_csv=None, olida_dir=None):
     """genes: a moment.genes.GeneNamespace; if given, every source is mapped to current approved HGNC ids first.
     hpo_dir: folder with phenotype.hpoa + genes_to_disease.txt (needs `genes` for NCBI Gene ids).
     clingen_dosage_tsv: ClinGen gene dosage TSV (HI 3 -> LoF evidence; hi / ts scores kept as columns).
-    dismech_dir: DisMech Parquet folder (mech_impact, mech_gene, mech_penetrance)."""
+    dismech_dir: DisMech Parquet folder (mech_impact, mech_gene, mech_penetrance).
+    olida_dir: OLIDA Parquet folder (olida_combinations); adds digenic annotation columns (CC BY-NC: internal use).
+    badonyi_marsh_csv: Badonyi & Marsh 2024 table S1 (curated DN / GoF / LoF of dominant genes; symbols, needs `genes`)."""
     ld = Path(label_dir)
     g2p = pd.read_csv(g2p_csv or ld / "g2p_all_panels.csv")
     gencc_file = gencc_tsv or next(p for p in (ld / "gencc_submissions.tsv", *sorted(ld.glob("gencc_submissions*.tsv"))) if p.exists())
@@ -167,6 +188,7 @@ def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=Non
         hpoa = pd.read_csv(hd / "phenotype.hpoa", sep="\t", comment="#", dtype=str)
         hpo = hpo_annotations(hpoa, pd.read_csv(hd / "genes_to_disease.txt", sep="\t", dtype=str))
     dose = clingen_dosage(clingen_dosage_tsv) if clingen_dosage_tsv else None
+    bm = badonyi_marsh(badonyi_marsh_csv) if badonyi_marsh_csv else None
     dm = {t: pd.read_parquet(Path(dismech_dir) / f"{t}.parquet") for t in ("mech_impact", "mech_gene", "mech_penetrance")} if dismech_dir else {}
     if genes is not None:
         sym = next((c for c in g2p.columns if c.lower() == "gene symbol"), None)
@@ -179,16 +201,24 @@ def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=Non
             hpo["hgnc_id"] = genes.resolve(hpo["hgnc_id"], hpo["gene_symbol"], "HPO")
         if dose is not None:
             dose["hgnc_id"] = genes.resolve(dose["hgnc_id"], dose["gene_symbol"], "ClinGen dosage")
+        if bm is not None:
+            bm["hgnc_id"] = genes.resolve(bm["hgnc_id"], bm["gene_symbol"], "Badonyi & Marsh")
         for t, d in dm.items():
             d["hgnc_id"] = genes.resolve(d["hgnc_id"].str.upper(), d.get("symbol"), f"DisMech {t}")
     if dose is not None:
         clingen_hi3_hgnc = list(clingen_hi3_hgnc) + dose.loc[dose["hi"] == "3", "hgnc_id"].dropna().tolist()
     extra = hpo_moi_evidence(hpo) if hpo is not None else ()
     T = moi_labels(moi_evidence(g2p, gencc, pa, extra)).merge(
-        mechanism_labels(g2p, clingen_hi3_hgnc, dm.get("mech_impact")), on="hgnc_id", how="outer")
+        mechanism_labels(g2p, clingen_hi3_hgnc, dm.get("mech_impact"), bm), on="hgnc_id", how="outer")
     P = penetrance_annotations(hpo, g2p, pa, dm.get("mech_penetrance"), dm.get("mech_gene"))
     if len(P):
         T = T.merge(P, on="hgnc_id", how="left")
+    if olida_dir:
+        O = olida_annotations(pd.read_parquet(Path(olida_dir) / "olida_combinations.parquet"))
+        if genes is not None:
+            O["hgnc_id"] = genes.resolve(O["hgnc_id"], name="OLIDA")
+        O = O.dropna(subset=["hgnc_id"]).assign(hgnc_id=lambda x: hgnc_num(x["hgnc_id"]))
+        T = T.merge(O.groupby("hgnc_id", as_index=False).sum(), on="hgnc_id", how="left")
     if dose is not None:
         D = dose.dropna(subset=["hgnc_id"]).assign(hgnc_id=lambda x: hgnc_num(x["hgnc_id"]))
         T = T.merge(D[["hgnc_id", "hi", "ts"]].rename(columns={"hi": "clingen_hi", "ts": "clingen_ts"}).drop_duplicates("hgnc_id"), on="hgnc_id", how="left")
