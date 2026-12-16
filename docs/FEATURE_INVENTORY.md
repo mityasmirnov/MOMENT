@@ -29,4 +29,11 @@ Status: **have** = in the frozen feature set v0.2; **tested** = evaluated agains
 | Functional embeddings (PLM, expression, omics) | | | | ProtT5 | | | ProtNLM | | | | have (omics, CellGemma, GeneBayes protein embedding) |
 | Literature / LLM scores | | | | | | | | the score | | | label-derived (ablation) |
 
-Results of each tested family are in the living report; each test uses the same outer folds as the baseline and a paired gene bootstrap.
+Results of the tests (same outer folds as the baseline, paired gene bootstrap, Holm correction over the eight questions, adoption rule fixed before each run):
+
+| tested family | result |
+|---|---|
+| Ribo-seq ORFs and UTRannotator uORFs (10 columns) | no meaningful gain (best +0.0025 AUPRC, dominant); not adopted |
+| complexes, protein properties, network topology, UTR / promoter conservation (34 columns) | dominant +0.0043 AUPRC (adjusted p < 0.001), largest gain +0.0094 (gain of function) below the +0.01 threshold; not adopted; network topology carries most of the signal |
+
+Each test is repeated for the headline feature set only if a family passes its rule.
