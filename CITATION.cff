@@ -9,7 +9,7 @@ authors:
     orcid: "https://orcid.org/0000-0002-5802-844X"
 repository-code: "https://github.com/mityasmirnov/MOMENT"
 license: MIT
-version: 0.1.0
+version: 0.2.0
 keywords:
   - mode of inheritance
   - disease mechanism

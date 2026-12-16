@@ -1,12 +1,17 @@
 # Changelog
 
-## v0.1.0 (draft release notes, not yet released)
-First public release: the curated label layer.
+## v0.2.0 (draft release notes, not yet released)
+The curated label layer, the feature table, calibrated models for eight questions, the time split, and the serving table.
 
-- **Labels.** One row per gene with mode of inheritance (AD / AR / X-linked) and mechanism (loss of function, gain of function, dominant negative), built from dated snapshots of Gene2Phenotype, GenCC, PanelApp England and Australia and ClinGen haploinsufficiency. A gene is positive with two independent sources at Moderate or above, or one at Definitive; unlabelled genes are not negatives; `first_seen` dates support time-split validation.
-- **One gene namespace.** `moment.genes` maps every source to current, approved HGNC ids: merged ids are followed, symbols are resolved via approved / previous / alias names, and ambiguous symbols and withdrawn loci are reported, never guessed.
-- **CLI.** `moment fetch-labels` (dated raw snapshots with a manifest) and `moment build-labels` (label table; `--g2p`, `--gencc`, `--panelapp`, `--clingen-hi3`, `--hgnc`, `--hgnc-withdrawn`).
-- **Feature selection by leakage tag** (`moment.features.select`): label-derived scores are kept out of the headline model.
-- **Docs.** README with schema, a quick start on a synthetic example (checked by a test), and a comparison with related tools (docs/LANDSCAPE.md).
+- **Labels** from Gene2Phenotype, GenCC, PanelApp, HPO inheritance annotations, ClinGen dosage, DisMech and Badonyi and Marsh 2024, mapped to current HGNC ids: mode of inheritance (AD, AR, X-linked, mitochondrial), mechanism (loss of function, gain of function, dominant negative, hypomorph) and penetrance annotations. Dated snapshots, with first-seen dates for the inheritance labels.
+- **One gene namespace** (`moment.genes`): merged and withdrawn ids followed; symbols via approved, previous and alias names; Ensembl and NCBI ids; ambiguous symbols reported, never guessed.
+- **Feature table** (`moment.feature_table`): constraint, selection, GeneBayes components, protein-interaction network, localisation, conservation of UTRs and promoters, complexes, Ribo-seq ORF counts; every column carries a family and a leakage tag; label-derived scores are kept out of the headline set.
+- **Training** (`moment.train`): one calibrated LightGBM per question, nested gene-grouped cross-validation, isotonic calibration, paired comparisons of feature sets (Holm-corrected), a time split for the inheritance questions, SHAP by feature family.
+- **Serving table** (`moment.export`): per gene and question the curated value where one exists, otherwise a calibrated prediction, with an explicit `curated` / `predicted` flag; out-of-fold predictions for labelled genes.
+- **CLI**: `moment fetch-labels`, `moment build-labels` (many source options).
+- **Documentation**: data-sources table with licences read from each source, related-tools review, feature-by-tool inventory, README quick start checked by a test.
 
-Not in this release: trained models and scores (next release, with benchmarks and SHAP).
+Not in this release: input data (none are redistributed), trained model files, the variant-level arm, the VEP plugin and the Rust core.
+
+## v0.1.0 (draft, superseded)
+First draft of the label layer; folded into v0.2.0.
