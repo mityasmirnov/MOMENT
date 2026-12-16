@@ -9,6 +9,7 @@ Inputs are public files (paths given by the caller):
 - s_het posterior means (gnomAD v4 flagship repository, Figure 3 data);
 - GeneBayes gene features (gnomAD v4 flagship repository, Figure 5 data): conservation, structure, regulation, GO,
   protein embedding, expression and co-expression; wide blocks are reduced to principal components;
+- GENCODE Ribo-seq ORF catalogue (uORF / uoORF / dORF / doORF / intORF counts) and UTRannotator uORF counts per gene;
 - MitoCarta 3.0 membership; STRING v12 protein interaction degree (combined score >= 700);
 - an optional gene-prior table with its column dictionary (only columns whose tag starts with an allowed tag are taken).
 """
@@ -89,6 +90,38 @@ def string_degree(links_gz, info_gz, genes, min_score=700):
     return _collapse(out)
 
 
+ORF_COLS = ["chrom", "start", "end", "name", "score", "strand", "thickStart", "thickEnd", "rgb", "blockCount", "blockSizes", "blockStarts", "name2",
+            "cdsStartStat", "cdsEndStat", "exonFrames", "orf_type", "gene_id", "gene_name", "gene_type", "transcript_biotype", "sequence",
+            "transcript_ids", "all_gene_ids", "replicated", "ref_studies"]
+
+
+def riboseq_orfs(bed, genes):
+    """Per-gene counts of GENCODE Ribo-seq ORFs (Mudge et al. 2022 consensus set, GENCODE v35): by ORF type, how many were
+    replicated in more than one study, and the longest uORF / uoORF (amino acids). 0 = none detected in the published studies
+    (detection depends on expression in the cell types studied)."""
+    b = pd.read_csv(bed, sep="\t", header=None, names=ORF_COLS)
+    b["hgnc_id"] = _key(genes, b["gene_id"], b["gene_name"], "Ribo-seq ORFs")
+    b["aa"] = b["sequence"].str.len()
+    up = b["orf_type"].isin(["uORF", "uoORF"])
+    out = pd.DataFrame({"hgnc_id": b["hgnc_id"]})
+    for t in ("uORF", "uoORF", "dORF", "doORF", "intORF"):
+        out[f"orf_n_{t}"] = (b["orf_type"] == t).astype(float)
+    out["orf_n_other_ncRNA"] = b["orf_type"].isin(["lncRNA", "processed_transcript"]).astype(float)
+    out["orf_n_replicated"] = (b["replicated"] == "yes").astype(float)
+    out["orf_n_replicated_upstream"] = (up & (b["replicated"] == "yes")).astype(float)
+    g = out.dropna(subset=["hgnc_id"]).groupby("hgnc_id").sum()
+    g["orf_longest_upstream_aa"] = b[up].dropna(subset=["hgnc_id"]).groupby("hgnc_id")["aa"].max().reindex(g.index).fillna(0)
+    return g
+
+
+def utrannotator_uorfs(txt, genes):
+    """Per-gene number of candidate uORFs in 5' UTRs (UTRannotator table, GRCh38), log1p."""
+    u = pd.read_csv(txt, sep="\t", usecols=["gene"])
+    n = u["gene"].value_counts()
+    out = pd.DataFrame({"utrannotator_log1p_uorfs": np.log1p(n.to_numpy()), "hgnc_id": _key(genes, [None] * len(n), n.index, "UTRannotator")})
+    return _collapse(out)
+
+
 def location(complete_set):
     H = pd.read_csv(complete_set, sep="\t", dtype=str, usecols=["hgnc_id", "status", "location"])
     H = H[H.status == "Approved"]
@@ -110,7 +143,8 @@ def gene_priors(parquet, columns_tsv, allowed=("label-free",)):
 
 
 def build(genes, out_parquet, out_columns, hgnc_complete_set, gnomad_v2_metrics=None, shet_txt=None, genebayes_tsv=None,
-          mitocarta_tsv=None, string_links=None, string_info=None, priors_parquet=None, priors_columns=None):
+          mitocarta_tsv=None, string_links=None, string_info=None, priors_parquet=None, priors_columns=None,
+          riboseq_bed=None, utrannotator_txt=None):
     parts, fam, tag, src = [location(hgnc_complete_set)], {}, {}, {}
     fam.update({c: "location" for c in parts[0].columns})
     def add(df, family, source, leak="label-free"):
@@ -127,6 +161,10 @@ def build(genes, out_parquet, out_columns, hgnc_complete_set, gnomad_v2_metrics=
         add(mitocarta(mitocarta_tsv, genes), "location", "MitoCarta 3.0")
     if string_links and string_info:
         add(string_degree(string_links, string_info, genes), "protein interactions", "STRING v12")
+    if riboseq_bed:
+        add(riboseq_orfs(riboseq_bed, genes), "UTR / Ribo-seq ORFs", "GENCODE Ribo-seq ORF catalogue (Mudge et al. 2022)")
+    if utrannotator_txt:
+        add(utrannotator_uorfs(utrannotator_txt, genes), "UTR / Ribo-seq ORFs", "UTRannotator uORF table")
     if priors_parquet and priors_columns:
         P, ptag, psrc = gene_priors(priors_parquet, priors_columns)
         parts.append(P)
@@ -137,6 +175,8 @@ def build(genes, out_parquet, out_columns, hgnc_complete_set, gnomad_v2_metrics=
     T = T.reset_index()
     if "loc_mitocarta" in T:
         T["loc_mitocarta"] = T["loc_mitocarta"].fillna(0.0)
+    for c in [c for c in T.columns if c.startswith(("orf_n_", "orf_longest_"))] + [c for c in T.columns if c == "utrannotator_log1p_uorfs"]:
+        T[c] = T[c].fillna(0.0)  # none detected / none predicted
     T.to_parquet(out_parquet, index=False)
     cols = [c for c in T.columns if c != "hgnc_id"]
     pd.DataFrame({"column": cols, "family": [fam.get(c, "") for c in cols], "source": [src.get(c, "") for c in cols],

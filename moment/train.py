@@ -4,7 +4,7 @@ Per head: genes with a label for that question form the universe (unlabelled gen
 Outer loop: StratifiedGroupKFold (5 folds x n repeats, random seeds recorded) with genes grouped by HGNC gene group,
 so a gene family is never on both sides. Inner loop (training part only): a small random hyperparameter search scored
 by grouped out-of-fold AUPRC, then isotonic calibration fitted on the inner out-of-fold predictions of the chosen setting.
-Metrics on each outer test fold: AUPRC, AUROC, Brier, ECE (10 bins), F1 at 0.5, prevalence. SHAP on a model fitted to all
+`seeds` repeats the outer folds of an earlier run (paired comparison of feature sets). Metrics on each outer test fold: AUPRC, AUROC, Brier, ECE (10 bins), F1 at 0.5, prevalence. SHAP on a model fitted to all
 labelled genes (mean |SHAP| per feature and per feature family).
 """
 import json
@@ -76,7 +76,7 @@ def fit_calibrated(X, y, g, seed, n_search=8, threads=8):
     return model, iso, params
 
 
-def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None):
+def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None, seeds=None):
     from sklearn.model_selection import StratifiedGroupKFold
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     L = pd.read_parquet(labels); F = pd.read_parquet(features); C = pd.read_csv(columns, sep="\t")
@@ -85,7 +85,7 @@ def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8,
     L["hgnc_id"] = L["hgnc_id"].astype(int); F["hgnc_id"] = F["hgnc_id"].astype(int)
     D = L.merge(F[["hgnc_id"] + cols], on="hgnc_id", how="left")
     groups = gene_groups(complete_set).reindex(D["hgnc_id"]).fillna("single_x").to_numpy()
-    seeds = list(np.random.default_rng(seed).integers(0, 2**31 - 1, size=repeats)) if seed is not None else \
+    seeds = [int(x) for x in seeds] if seeds is not None else list(np.random.default_rng(seed).integers(0, 2**31 - 1, size=repeats)) if seed is not None else \
         [int(s) for s in np.random.SeedSequence().generate_state(repeats)]
     summary, oof_rows = {"seeds": [int(s) for s in seeds], "features": len(cols), "heads": {}}, []
     for name, (uni, pos) in heads(D).items():
