@@ -85,7 +85,7 @@ def build_table(labels, features, columns, complete_set, priors_parquet, run_dir
          "heads": {h: {"oof_genes": int(T[f"moment_oof_{h}"].sum()), "final_model_genes": int((~T[f"moment_oof_{h}"]).sum())} for h in heads},
          "columns": list(T.columns), "rule": "labelled genes: mean out-of-fold prediction; other genes: model fitted to all labelled genes of that head; oof flag per head",
          "tags": "moment_p_* label-derived (models trained on curated labels); moment_*_annotated / *_sources / *_n_sources label-source",
-         "licence_note": "internal table; OLIDA (CC BY-NC) columns are not included; DisMech-derived annotation only",
+         "licence_note": "OLIDA (CC BY-NC) columns are not included; DisMech-derived annotation only",
          "sha256": hashlib.sha256((out / "predictions.parquet").read_bytes()).hexdigest()}
     (out / "MANIFEST.json").write_text(json.dumps(m, indent=1))
     return T

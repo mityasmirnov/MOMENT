@@ -6,7 +6,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-UA = {"User-Agent": "Mozilla/5.0 (TOPH gene-label snapshot)"}
+UA = {"User-Agent": "Mozilla/5.0 (MOMENT gene-label snapshot)"}
 SOURCES = {
     "gencc_submissions.tsv": ["https://search.thegencc.org/download/action/submissions-export-tsv"],
     "g2p_all_panels.csv": ["https://www.ebi.ac.uk/gene2phenotype/api/panel/all/download/", "https://www.ebi.ac.uk/gene2phenotype/api/panel/all/download"],
