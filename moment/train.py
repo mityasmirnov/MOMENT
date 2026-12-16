@@ -118,3 +118,62 @@ def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8,
         pd.concat(oof_rows).to_parquet(out / "oof_predictions.parquet", index=False)
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     return summary
+
+
+def run_time_split(labels, features, columns, complete_set, out_dir, cuts=(2019, 2021, 2023), n_search=8, threads=8, seed=None, boot=1000):
+    """Time split for the inheritance questions (only these carry first-seen dates).
+    At cut T: training genes = genes whose earliest curated date (any mode) is <= T, with the mode label known at T (mode label AND mode first-seen <= T);
+    test genes = genes first curated after T, with their final labels. Undated labels cannot be placed in time and are excluded from
+    both sides. Reported twice: all test genes, and test genes whose HGNC gene family has no gene in training ("novel family")."""
+    from sklearn.isotonic import IsotonicRegression  # noqa: F401  (used inside fit_calibrated)
+    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
+    L = pd.read_parquet(labels); F = pd.read_parquet(features); C = pd.read_csv(columns, sep="\t")
+    cols = C[C["leakage_tag"].astype(str).str.startswith("label-free")]["column"].tolist()
+    L["hgnc_id"] = L["hgnc_id"].astype(int); F["hgnc_id"] = F["hgnc_id"].astype(int)
+    D = L.merge(F[["hgnc_id"] + cols], on="hgnc_id", how="left")
+    groups = pd.Series(gene_groups(complete_set).reindex(D["hgnc_id"]).fillna("single_x").to_numpy())
+    for c in [c for c in D if c.startswith("first_seen_")]:
+        D[c] = pd.to_datetime(D[c], errors="coerce")
+    modes = ("ad", "ar", "xl")
+    first = D[[f"first_seen_{m}" for m in ("ad", "ar", "xl", "mt")]].min(axis=1).dt.year
+    moi = D[["label_ad", "label_ar", "label_xl", "label_mt"]].any(axis=1) & first.notna()
+    seed = int(np.random.SeedSequence().generate_state(1)[0]) if seed is None else int(seed)
+    rng = np.random.default_rng(seed)
+    summary = {"seed": seed, "cuts": {}, "note": "inheritance questions only; undated labels excluded; features are current (v0.2), so constraint-type features carry some post-cut information"}
+    oof = []
+    for T in cuts:
+        tr_idx = np.flatnonzero((moi & (first <= T)).to_numpy()); te_idx = np.flatnonzero((moi & (first > T)).to_numpy())
+        X = D[cols].copy(); X.columns = [f"f{i}" for i in range(len(cols))]
+        novel = ~groups.iloc[te_idx].isin(set(groups.iloc[tr_idx])).to_numpy()
+        res = {"n_train_genes": int(len(tr_idx)), "n_test_genes": int(len(te_idx)), "n_test_novel_family": int(novel.sum()), "heads": {}}
+        for m in modes:
+            known = (D[f"label_{m}"] & (D[f"first_seen_{m}"].dt.year <= T)).to_numpy().astype(int)
+            ytr = known[tr_idx]; yte = D[f"label_{m}"].to_numpy().astype(int)[te_idx]
+            if ytr.sum() < 20 or yte.sum() < 5:
+                res["heads"][m] = {"skipped": f"too few positives (train {int(ytr.sum())}, test {int(yte.sum())})"}; continue
+            model, iso, params = fit_calibrated(X.iloc[tr_idx], ytr, groups.iloc[tr_idx].to_numpy(), seed, n_search, threads)
+            p = iso.predict(model.predict_proba(X.iloc[te_idx])[:, 1])
+            entry = {"train_pos": int(ytr.sum()), "test_pos": int(yte.sum()), "params": params}
+            for name, mask in (("all", np.ones(len(te_idx), bool)), ("novel_family", novel)):
+                y, q = yte[mask], p[mask]
+                if len(y) < 20 or y.sum() < 5 or y.sum() == len(y):
+                    entry[name] = {"skipped": "too few genes"}; continue
+                mm = _metrics(y, q)
+                bs = []
+                for _ in range(boot):
+                    i = rng.integers(0, len(y), len(y))
+                    if y[i].min() != y[i].max():
+                        from sklearn.metrics import average_precision_score, roc_auc_score
+                        bs.append((average_precision_score(y[i], q[i]), roc_auc_score(y[i], q[i])))
+                bs = np.array(bs)
+                mm["auprc_ci95"] = [float(np.percentile(bs[:, 0], 2.5)), float(np.percentile(bs[:, 0], 97.5))]
+                mm["auroc_ci95"] = [float(np.percentile(bs[:, 1], 2.5)), float(np.percentile(bs[:, 1], 97.5))]
+                entry[name] = mm
+            res["heads"][m] = entry
+            oof.append(pd.DataFrame({"cut": T, "head": f"moi_{m}", "hgnc_id": D["hgnc_id"].to_numpy()[te_idx], "y": yte, "p": p, "novel_family": novel}))
+            print(T, m, json.dumps({k: entry[k].get("auprc") for k in ("all", "novel_family") if k in entry}), flush=True)
+        summary["cuts"][str(T)] = res
+    if oof:
+        pd.concat(oof).to_parquet(out / "time_split_predictions.parquet", index=False)
+    (out / "time_split_summary.json").write_text(json.dumps(summary, indent=1))
+    return summary
