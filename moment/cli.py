@@ -16,6 +16,9 @@ def main(argv=None):
     b.add_argument("--clingen-hi3", help="text file with HGNC ids of ClinGen haploinsufficiency score 3 genes")
     b.add_argument("--g2p", help="G2P all-panels CSV (default: <label_dir>/g2p_all_panels.csv)")
     b.add_argument("--gencc", help="GenCC submissions TSV (default: <label_dir>/gencc_submissions*.tsv)")
+    b.add_argument("--hpo-dir", help="HPO release folder with phenotype.hpoa and genes_to_disease.txt (inheritance and penetrance terms; needs --hgnc)")
+    b.add_argument("--clingen-dosage", help="ClinGen gene dosage TSV (haploinsufficiency 3 -> loss of function; HI / TS scores as columns)")
+    b.add_argument("--dismech-dir", help="DisMech Parquet folder (mech_impact, mech_gene, mech_penetrance)")
     b.add_argument("--hgnc", help="HGNC hgnc_complete_set.txt: map every source to current approved HGNC ids (recommended)")
     b.add_argument("--hgnc-withdrawn", help="HGNC withdrawn.txt: follow merged / withdrawn ids to their current gene")
     a = ap.parse_args(argv)
@@ -24,7 +27,7 @@ def main(argv=None):
     else:
         hi3 = open(a.clingen_hi3).read().split() if a.clingen_hi3 else ()
         ns = GeneNamespace(a.hgnc, a.hgnc_withdrawn) if a.hgnc else None
-        T = build.build(a.label_dir, a.out_parquet, a.panelapp, hi3, ns, a.g2p, a.gencc)
+        T = build.build(a.label_dir, a.out_parquet, a.panelapp, hi3, ns, a.g2p, a.gencc, a.hpo_dir, a.clingen_dosage, a.dismech_dir)
         print(len(T), "genes;", {c: int(T[c].sum()) for c in T.columns if c.startswith("label_")})
 
 

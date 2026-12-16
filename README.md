@@ -68,7 +68,7 @@ pip install -e .[model]     # + LightGBM, CatBoost, scikit-learn, SHAP
 Quick start on the bundled synthetic example (three made-up genes, no download needed):
 ```bash
 moment build-labels examples/toy toy_labels.parquet
-# 2 genes; {'label_ad': 1, 'label_ar': 1, 'label_xl': 0, 'label_mech_lof': 1, 'label_mech_gof': 1, 'label_mech_dn': 0}
+# 2 genes; {'label_ad': 1, 'label_ar': 1, 'label_xl': 0, 'label_mt': 0, 'label_mech_lof': 1, 'label_mech_gof': 1, 'label_mech_dn': 0, 'label_mech_hypo': 0}
 ```
 ```python
 import pandas as pd
