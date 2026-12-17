@@ -87,3 +87,12 @@ def test_utr_conservation(tmp_path):
     d = ft.utr_conservation(g, str(bwp), GeneNamespace(io.StringIO(HGNC)), promoter_bp=500)
     assert np.isclose(d.loc[1, "utr_phylop_5utr"], 2.0) and np.isclose(d.loc[1, "utr_phylop_cds"], 3.0) and np.isclose(d.loc[1, "utr_phylop_3utr"], 3.0)
     assert np.isclose(d.loc[1, "utr_phylop_promoter"], 2.0)   # 1000-1500 lies in the 2.0 block
+
+
+def test_uniprot_feature_table(tmp_path):
+    ns = GeneNamespace(io.StringIO(HGNC))
+    loc = _uniprot(tmp_path)
+    f = tmp_path / "f.tsv"
+    f.write_text("uniprot_ids\tx\ty\tname\nP00001\t1\t2\ta\nP00002\t3\t4\tb\nP00003\t5\t6\tc\n")
+    out = ft.uniprot_feature_table(f, loc, ns, "p_", drop=("y",))
+    assert list(out.columns) == ["p_x"] and out.loc[1, "p_x"] == 1 and out.loc[3, "p_x"] == 5

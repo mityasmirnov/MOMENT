@@ -252,6 +252,35 @@ def utr_conservation(gff3_gz, phylop_bw, genes, promoter_bp=1000):
     return _collapse(d)
 
 
+def uniprot_feature_table(path, localisation_tsv, genes, prefix, drop=()):
+    """A per-protein feature table keyed by UniProt accession (first column 'uniprot_ids') mapped to approved HGNC genes.
+    Columns are prefixed; text columns and `drop` are skipped; proteins sharing a gene are averaged."""
+    d = pd.read_csv(path, sep="\t", dtype={"uniprot_ids": str})
+    acc = _accession_genes(localisation_tsv, genes)
+    key = d["uniprot_ids"].str.split(";").str[0].map(acc)
+    X = d.drop(columns=["uniprot_ids"] + [c for c in drop if c in d]).apply(pd.to_numeric, errors="coerce")
+    X = X.loc[:, X.notna().any()]
+    X.columns = [f"{prefix}{c}" for c in X.columns]
+    X["hgnc_id"] = pd.to_numeric(key, errors="coerce").astype("Int64")
+    return _collapse(X)
+
+
+def string_gene_edges(links_gz, info_gz, genes, min_score=700):
+    """Gene-level STRING edges as an (n, 2) int array of HGNC ids (combined score >= min_score; unmapped proteins dropped; each pair once)."""
+    info = pd.read_csv(info_gz, sep="\t", usecols=[0, 1], names=["protein", "symbol"], header=0, compression="gzip")
+    h = _key(genes, [None] * len(info), info["symbol"], "STRING gene edges")
+    gid = dict(zip(info["protein"], h))
+    out = []
+    for ch in pd.read_csv(links_gz, sep=" ", compression="gzip", chunksize=2_000_000):
+        ch = ch[ch["combined_score"] >= min_score]
+        a, b = ch["protein1"].map(gid), ch["protein2"].map(gid)
+        ok = a.notna() & b.notna()
+        a, b = a[ok].astype(int).to_numpy(), b[ok].astype(int).to_numpy()
+        out.append(np.column_stack([np.minimum(a, b), np.maximum(a, b)]))
+    e = np.unique(np.concatenate(out), axis=0)
+    return e[e[:, 0] != e[:, 1]]
+
+
 def location(complete_set):
     H = pd.read_csv(complete_set, sep="\t", dtype=str, usecols=["hgnc_id", "status", "location"])
     H = H[H.status == "Approved"]
@@ -274,7 +303,8 @@ def gene_priors(parquet, columns_tsv, allowed=("label-free",)):
 
 def build(genes, out_parquet, out_columns, hgnc_complete_set, gnomad_v2_metrics=None, shet_txt=None, genebayes_tsv=None,
           mitocarta_tsv=None, string_links=None, string_info=None, priors_parquet=None, priors_columns=None,
-          riboseq_bed=None, utrannotator_txt=None, complex_portal=None, localisation_tsv=None, string_physical=None, gff3=None, phylop_bw=None):
+          riboseq_bed=None, utrannotator_txt=None, complex_portal=None, localisation_tsv=None, string_physical=None, gff3=None, phylop_bw=None,
+          domino_inputs=None, mechpredict_features=None, protein_properties_family=True):
     parts, fam, tag, src = [location(hgnc_complete_set)], {}, {}, {}
     fam.update({c: "location" for c in parts[0].columns})
     def add(df, family, source, leak="label-free"):
@@ -297,12 +327,16 @@ def build(genes, out_parquet, out_columns, hgnc_complete_set, gnomad_v2_metrics=
         add(utrannotator_uorfs(utrannotator_txt, genes), "UTR / Ribo-seq ORFs", "UTRannotator uORF table")
     if complex_portal and localisation_tsv:
         add(complexes(complex_portal, localisation_tsv, genes), "protein complexes", "Complex Portal (human)")
-    if localisation_tsv:
+    if localisation_tsv and protein_properties_family:
         add(protein_properties(localisation_tsv, genes), "protein properties", "UniProt subcellular location, length, isoforms")
     if string_links and string_physical and string_info:
         add(interactome_topology(string_links, string_physical, string_info, genes), "interactome topology", "STRING v12 (combined and physical >= 700)")
     if gff3 and phylop_bw:
         add(utr_conservation(gff3, phylop_bw, genes), "UTR / promoter conservation", "phyloP 100-way (UCSC hg38), Ensembl 116 canonical transcripts")
+    if domino_inputs and localisation_tsv:
+        add(uniprot_feature_table(domino_inputs, localisation_tsv, genes, "dom_", drop=("phylop_5utr",)), "DOMINO inputs", "DOMINO published inputs (via the Saadat and Fellay archive)")
+    if mechpredict_features and localisation_tsv:
+        add(uniprot_feature_table(mechpredict_features, localisation_tsv, genes, "mp_", drop=("shet",)), "MechPredict structure / evolution", "Badonyi and Marsh 2024 features (via the Saadat and Fellay archive)")
     if priors_parquet and priors_columns:
         P, ptag, psrc = gene_priors(priors_parquet, priors_columns)
         parts.append(P)

@@ -25,3 +25,15 @@ def test_mechanism():
     K = mechanism_labels(_g2p(), clingen_hi3_hgnc=["HGNC:4"]).set_index("hgnc_id")
     assert K.loc[1, "label_mech_lof"] and K.loc[2, "label_mech_gof"] and K.loc[4, "label_mech_lof"]
     assert 3 not in K.index                          # 'limited' confidence is not used
+
+
+def test_neighbour_features_never_use_own_or_test_labels():
+    import numpy as np
+    from moment.train import neighbour_features, neighbour_matrix
+    ids = [10, 11, 12, 13]
+    A = neighbour_matrix(ids, np.array([[10, 11], [11, 12], [12, 13], [10, 10], [11, 10]]))   # path 10-11-12-13, a self loop and a repeated edge
+    y = np.array([1, 0, 1, 1])
+    f = neighbour_features(A, y, train_idx=np.array([0, 1, 2]))        # gene 13 (index 3) is a test gene: its label must not appear anywhere
+    assert list(f[:, 1]) == [1, 2, 1, 1]                               # labelled neighbours: 10:{11}, 11:{10,12}, 12:{11} (13 is not training), 13:{12}
+    assert list(f[:, 0]) == [0, 2, 0, 1]                               # positive neighbours (12 positive; 13's label is ignored)
+    assert np.isnan(f[:, 2]).sum() == 0 and abs(f[1, 2] - 1.0) < 1e-12

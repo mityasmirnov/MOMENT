@@ -76,7 +76,32 @@ def fit_calibrated(X, y, g, seed, n_search=8, threads=8):
     return model, iso, params
 
 
-def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None, seeds=None):
+NB_NAMES = ["nb_n_pos", "nb_n_labelled", "nb_frac_pos"]
+
+
+def neighbour_matrix(ids, edges):
+    """Symmetric 0/1 sparse adjacency among the genes `ids` (HGNC ints) from an (n, 2) array of HGNC id pairs; no self loops."""
+    from scipy import sparse
+    pos = {int(g): i for i, g in enumerate(ids)}
+    e = [(pos[int(a)], pos[int(b)]) for a, b in edges if int(a) in pos and int(b) in pos and int(a) != int(b)]
+    if not e:
+        return sparse.csr_matrix((len(ids), len(ids)))
+    r, c = zip(*e)
+    A = sparse.coo_matrix((np.ones(len(r)), (r, c)), shape=(len(ids),) * 2).tocsr()
+    return ((A + A.T) > 0).astype(float)
+
+
+def neighbour_features(A, y, train_idx):
+    """Label-aware columns from the labels of TRAINING genes only: number of network neighbours that are positive, number of labelled
+    neighbours, and the positive fraction (NaN without labelled neighbours). A gene's own label is never used (no self loops).
+    Everything is derived from `train_idx` labels, so the outer test labels never enter."""
+    v = np.zeros(A.shape[0]); lab = np.zeros(A.shape[0])
+    v[train_idx] = y[train_idx]; lab[train_idx] = 1
+    npos, nlab = A @ v, A @ lab
+    return np.column_stack([npos, nlab, np.where(nlab > 0, npos / np.maximum(nlab, 1), np.nan)])
+
+
+def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None, seeds=None, neighbour_edges=None):
     from sklearn.model_selection import StratifiedGroupKFold
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     L = pd.read_parquet(labels); F = pd.read_parquet(features); C = pd.read_csv(columns, sep="\t")
@@ -94,11 +119,20 @@ def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8,
         idx = np.flatnonzero(uni.to_numpy())
         X, y, g = D.iloc[idx][cols].reset_index(drop=True), pos.to_numpy()[idx].astype(int), groups[idx]
         X.columns = [f"f{i}" for i in range(len(cols))]  # LightGBM rejects some characters (e.g. 'GO:'); SHAP maps back by position
+        A = neighbour_matrix(D["hgnc_id"].to_numpy()[idx], neighbour_edges) if neighbour_edges is not None else None
+        def with_nb(frame, rows, train_idx):
+            if A is None:
+                return frame.iloc[rows]
+            f = frame.iloc[rows].copy()
+            nb = neighbour_features(A, y, train_idx)[rows]
+            for j, nm in enumerate(NB_NAMES):
+                f[nm] = nb[:, j]
+            return f
         folds = []
         for s in seeds:
             for k, (tr, te) in enumerate(StratifiedGroupKFold(5, shuffle=True, random_state=int(s)).split(X, y, g)):
-                model, iso, params = fit_calibrated(X.iloc[tr], y[tr], g[tr], int(s), n_search, threads)
-                p = iso.predict(model.predict_proba(X.iloc[te])[:, 1])
+                model, iso, params = fit_calibrated(with_nb(X, tr, tr), y[tr], g[tr], int(s), n_search, threads)
+                p = iso.predict(model.predict_proba(with_nb(X, te, tr))[:, 1])
                 folds.append({"seed": int(s), "fold": k, **_metrics(y[te], p), "params": params})
                 oof_rows.append(pd.DataFrame({"head": name, "seed": int(s), "hgnc_id": D["hgnc_id"].to_numpy()[idx][te], "y": y[te], "p": p}))
         M = pd.DataFrame(folds)
@@ -107,10 +141,12 @@ def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8,
         M.to_csv(out / f"folds_{name}.tsv", sep="\t", index=False)
         # SHAP on a model fitted to all labelled genes for this head
         import shap
-        model, _, _ = fit_calibrated(X, y, g, int(seeds[0]), n_search, threads)
-        sv = shap.TreeExplainer(model).shap_values(X)
+        Xs = with_nb(X, np.arange(len(y)), np.arange(len(y)))
+        model, _, _ = fit_calibrated(Xs, y, g, int(seeds[0]), n_search, threads)
+        sv = shap.TreeExplainer(model).shap_values(Xs)
         sv = sv[1] if isinstance(sv, list) else sv
-        imp = pd.DataFrame({"feature": cols, "family": [fam.get(c, "") for c in cols], "mean_abs_shap": np.abs(sv).mean(axis=0)})
+        names = cols + (NB_NAMES if A is not None else [])
+        imp = pd.DataFrame({"feature": names, "family": [fam.get(c, "label-aware neighbours") for c in names], "mean_abs_shap": np.abs(sv).mean(axis=0)})
         imp.sort_values("mean_abs_shap", ascending=False).to_csv(out / f"shap_{name}.tsv", sep="\t", index=False)
         imp.groupby("family")["mean_abs_shap"].sum().sort_values(ascending=False).to_csv(out / f"shap_family_{name}.tsv", sep="\t")
         print(name, json.dumps({k: summary["heads"][name][k] for k in ("n_genes", "n_pos", "auprc", "auroc", "ece")}), flush=True)
