@@ -63,15 +63,20 @@ def _oof(X, y, g, params, seed, folds=3, threads=8):
     return p
 
 
-def fit_calibrated(X, y, g, seed, n_search=8, threads=8):
-    """Inner search + isotonic calibration on inner OOF; returns (model, calibrator, params)."""
+def fit_calibrated(X, y, g, seed, n_search=8, threads=8, calib_mask=None):
+    """Inner search + isotonic calibration on inner OOF; returns (model, calibrator, params).
+    calib_mask: optional boolean array over the training rows; if given (and it holds >= 20 positives and >= 20 negatives) the isotonic calibrator
+    is fitted only on the inner OOF predictions of those rows (e.g. the most recently curated genes)."""
     from lightgbm import LGBMClassifier
     from sklearn.isotonic import IsotonicRegression
     from sklearn.metrics import average_precision_score
     rng = np.random.default_rng(seed)
     best = max(((average_precision_score(y, o := _oof(X, y, g, prm, seed, threads=threads)), prm, o) for prm in _search_space(rng, n_search)), key=lambda t: t[0])
     _, params, oof = best
-    iso = IsotonicRegression(out_of_bounds="clip", y_min=0, y_max=1).fit(oof, y)
+    m = np.ones(len(y), bool) if calib_mask is None else np.asarray(calib_mask, bool)
+    if m.sum() < 40 or y[m].sum() < 20 or (1 - y[m]).sum() < 20:
+        m = np.ones(len(y), bool)
+    iso = IsotonicRegression(out_of_bounds="clip", y_min=0, y_max=1).fit(oof[m], y[m])
     model = LGBMClassifier(**params, random_state=seed, n_jobs=threads, verbose=-1).fit(X, y)
     return model, iso, params
 
@@ -79,6 +84,24 @@ def fit_calibrated(X, y, g, seed, n_search=8, threads=8):
 def organ_heads(D, min_positives=100):
     """One question per HPO organ system (columns organ_*): universe = genes with any HPO phenotype annotation."""
     return {c: (pd.Series(True, index=D.index), D[c].astype(bool)) for c in D.columns if c.startswith("organ_") and int(D[c].sum()) >= min_positives}
+
+
+def evidence_mech_heads(D):
+    """Sensitivity heads: mechanism from direct-evidence labels only (G2P 'evidence', ClinGen HI 3, DisMech, Badonyi and Marsh); universe =
+    genes with at least one direct-evidence mechanism; weak 'inferred' labels (G2P consequence-based) are excluded."""
+    ev = [c for c in D.columns if c.startswith("evidence_mech_")]
+    uni = D[ev].any(axis=1)
+    return {c.replace("evidence_", ""): (uni, D[c].astype(bool)) for c in ev if int(D.loc[uni, c].sum()) >= 50}
+
+
+def penetrance_no_panelapp_head(D):
+    """Sensitivity head for incomplete penetrance without PanelApp: positives and negatives come only from HPO, G2P and DisMech (PanelApp's
+    default value 'Complete' is the weak part of the negatives)."""
+    def keep(col):
+        return D[col].fillna("").map(lambda t: ";".join(x for x in str(t).split(";") if x and not x.startswith("PanelApp")))
+    inc, com = keep("penetrance_incomplete_sources"), keep("penetrance_complete_sources")
+    uni = inc.ne("") | com.ne("")
+    return {"penetrance_incomplete_no_panelapp": (uni, inc.ne(""))}
 
 
 NB_NAMES = ["nb_n_pos", "nb_n_labelled", "nb_frac_pos"]
@@ -161,7 +184,7 @@ def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8,
     return summary
 
 
-def run_time_split(labels, features, columns, complete_set, out_dir, cuts=(2019, 2021, 2023), n_search=8, threads=8, seed=None, boot=1000):
+def run_time_split(labels, features, columns, complete_set, out_dir, cuts=(2019, 2021, 2023), n_search=8, threads=8, seed=None, boot=1000, recal_years=None):
     """Time split for the inheritance questions (only these carry first-seen dates).
     At cut T: training genes = genes whose earliest curated date (any mode) is <= T, with the mode label known at T (mode label AND mode first-seen <= T);
     test genes = genes first curated after T, with their final labels. Undated labels cannot be placed in time and are excluded from
@@ -180,7 +203,7 @@ def run_time_split(labels, features, columns, complete_set, out_dir, cuts=(2019,
     moi = D[["label_ad", "label_ar", "label_xl", "label_mt"]].any(axis=1) & first.notna()
     seed = int(np.random.SeedSequence().generate_state(1)[0]) if seed is None else int(seed)
     rng = np.random.default_rng(seed)
-    summary = {"seed": seed, "cuts": {}, "note": "inheritance questions only; undated labels excluded; features are current (v0.2), so constraint-type features carry some post-cut information"}
+    summary = {"seed": seed, "recal_years": recal_years, "cuts": {}, "note": "inheritance questions only; undated labels excluded; features are current (v0.2), so constraint-type features carry some post-cut information"}
     oof = []
     for T in cuts:
         tr_idx = np.flatnonzero((moi & (first <= T)).to_numpy()); te_idx = np.flatnonzero((moi & (first > T)).to_numpy())
@@ -192,7 +215,8 @@ def run_time_split(labels, features, columns, complete_set, out_dir, cuts=(2019,
             ytr = known[tr_idx]; yte = D[f"label_{m}"].to_numpy().astype(int)[te_idx]
             if ytr.sum() < 20 or yte.sum() < 5:
                 res["heads"][m] = {"skipped": f"too few positives (train {int(ytr.sum())}, test {int(yte.sum())})"}; continue
-            model, iso, params = fit_calibrated(X.iloc[tr_idx], ytr, groups.iloc[tr_idx].to_numpy(), seed, n_search, threads)
+            mask = None if recal_years is None else (first.to_numpy()[tr_idx] > T - recal_years)
+            model, iso, params = fit_calibrated(X.iloc[tr_idx], ytr, groups.iloc[tr_idx].to_numpy(), seed, n_search, threads, calib_mask=mask)
             p = iso.predict(model.predict_proba(X.iloc[te_idx])[:, 1])
             entry = {"train_pos": int(ytr.sum()), "test_pos": int(yte.sum()), "params": params}
             for name, mask in (("all", np.ones(len(te_idx), bool)), ("novel_family", novel)):

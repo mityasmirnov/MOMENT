@@ -48,3 +48,15 @@ def test_hpo_organ_systems(tmp_path):
     g.write_text("ncbi_gene_id\tgene_symbol\thpo_id\thpo_name\tfrequency\tdisease_id\n5\tAAA\tHP:0000010\tc\t-\tOMIM:1\n6\tBBB\tHP:0000002\te\t-\tOMIM:2\n")
     T, br = hpo_organ_systems(obo, g)
     assert br == ["Heart", "Eye"] and T.loc[0, "organ_Heart"] and not T.loc[0, "organ_Eye"] and T.loc[1, "organ_Eye"]
+
+
+def test_sensitivity_heads():
+    from moment.train import evidence_mech_heads, penetrance_no_panelapp_head
+    import numpy as np
+    n = 120
+    D = pd.DataFrame({"evidence_mech_lof": [True] * 60 + [False] * 60, "evidence_mech_gof": [False] * 60 + [True] * 60, "evidence_mech_dn": [False] * n,
+                      "penetrance_incomplete_sources": ["PanelApp-uk;G2P"] + [None] * (n - 1), "penetrance_complete_sources": [None, "PanelApp-au", "DisMech"] + [None] * (n - 3)})
+    h = evidence_mech_heads(D)
+    assert set(h) == {"mech_lof", "mech_gof"}                                  # dn has no positives -> skipped
+    u, p = penetrance_no_panelapp_head(D)["penetrance_incomplete_no_panelapp"]
+    assert list(u[:3]) == [True, False, True] and list(p[:3]) == [True, False, False]   # gene 1 stays positive via G2P; gene 2 (PanelApp only) drops out
