@@ -226,3 +226,41 @@ def build(label_dir, out_path, panelapp_tsv=None, clingen_hi3_hgnc=(), genes=Non
         T[c] = T[c].fillna(False).astype(bool)
     T.to_parquet(out_path, index=False)
     return T
+
+
+def hpo_organ_systems(obo, genes_to_phenotype, genes=None):
+    """Organ-system labels per gene: a gene is positive for a system when any of its HPO phenotype annotations lies under that
+    top-level branch of 'Phenotypic abnormality' (HP:0000118). Returns (table, branch names). Genes without any annotation are
+    absent (unlabelled, not negative). The ancestor closure follows is_a edges of the ontology file."""
+    parents, names, cur = {}, {}, None
+    for line in open(obo):
+        line = line.strip()
+        if line == "[Term]":
+            cur = None
+        elif line.startswith("id: HP:"):
+            cur = line[4:]
+            parents[cur] = []
+        elif cur and line.startswith("name: "):
+            names[cur] = line[6:]
+        elif cur and line.startswith("is_a: HP:"):
+            parents[cur].append(line[6:16])
+    branches = sorted(t for t, ps in parents.items() if "HP:0000118" in ps)
+    memo = {}
+    def anc(t):
+        if t not in memo:
+            memo[t] = {t}.union(*[anc(p) for p in parents.get(t, [])]) if parents.get(t) else {t}
+        return memo[t]
+    g = pd.read_csv(genes_to_phenotype, sep="\t", dtype=str)
+    g = g[g["hpo_id"].isin(parents)]
+    rows = {}
+    for gid, hid in zip(g["ncbi_gene_id"], g["hpo_id"]):
+        a = anc(hid)
+        r = rows.setdefault("NCBIGene:" + gid, set())
+        r.update(b for b in branches if b in a)
+    T = pd.DataFrame({"gene": list(rows)})
+    for b in branches:
+        T["organ_" + names[b].replace(" ", "_").replace("/", "_")] = [b in rows[k] for k in T["gene"]]
+    T["hgnc_id"] = genes.resolve(T["gene"], g.drop_duplicates("ncbi_gene_id").set_index("ncbi_gene_id")["gene_symbol"].reindex([k[9:] for k in T["gene"]]).tolist(), "HPO organ systems") if genes is not None else T["gene"]
+    if genes is not None:
+        T = T.dropna(subset=["hgnc_id"]).assign(hgnc_id=lambda x: hgnc_num(x["hgnc_id"])).drop(columns="gene").groupby("hgnc_id").max().reset_index()
+    return T, [names[b] for b in branches]

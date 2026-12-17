@@ -76,6 +76,11 @@ def fit_calibrated(X, y, g, seed, n_search=8, threads=8):
     return model, iso, params
 
 
+def organ_heads(D, min_positives=100):
+    """One question per HPO organ system (columns organ_*): universe = genes with any HPO phenotype annotation."""
+    return {c: (pd.Series(True, index=D.index), D[c].astype(bool)) for c in D.columns if c.startswith("organ_") and int(D[c].sum()) >= min_positives}
+
+
 NB_NAMES = ["nb_n_pos", "nb_n_labelled", "nb_frac_pos"]
 
 
@@ -101,7 +106,7 @@ def neighbour_features(A, y, train_idx):
     return np.column_stack([npos, nlab, np.where(nlab > 0, npos / np.maximum(nlab, 1), np.nan)])
 
 
-def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None, seeds=None, neighbour_edges=None):
+def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8, threads=8, only=None, seed=None, seeds=None, neighbour_edges=None, head_fn=None):
     from sklearn.model_selection import StratifiedGroupKFold
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     L = pd.read_parquet(labels); F = pd.read_parquet(features); C = pd.read_csv(columns, sep="\t")
@@ -113,7 +118,7 @@ def run(labels, features, columns, complete_set, out_dir, repeats=3, n_search=8,
     seeds = [int(x) for x in seeds] if seeds is not None else list(np.random.default_rng(seed).integers(0, 2**31 - 1, size=repeats)) if seed is not None else \
         [int(s) for s in np.random.SeedSequence().generate_state(repeats)]
     summary, oof_rows = {"seeds": [int(s) for s in seeds], "features": len(cols), "heads": {}}, []
-    for name, (uni, pos) in heads(D).items():
+    for name, (uni, pos) in (head_fn or heads)(D).items():
         if only and name not in only:
             continue
         idx = np.flatnonzero(uni.to_numpy())

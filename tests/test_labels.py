@@ -37,3 +37,14 @@ def test_neighbour_features_never_use_own_or_test_labels():
     assert list(f[:, 1]) == [1, 2, 1, 1]                               # labelled neighbours: 10:{11}, 11:{10,12}, 12:{11} (13 is not training), 13:{12}
     assert list(f[:, 0]) == [0, 2, 0, 1]                               # positive neighbours (12 positive; 13's label is ignored)
     assert np.isnan(f[:, 2]).sum() == 0 and abs(f[1, 2] - 1.0) < 1e-12
+
+
+def test_hpo_organ_systems(tmp_path):
+    from moment.labels.build import hpo_organ_systems
+    obo = tmp_path / "hp.obo"
+    obo.write_text("[Term]\nid: HP:0000118\nname: Phenotypic abnormality\n\n[Term]\nid: HP:0000001\nname: Heart\nis_a: HP:0000118 ! x\n\n[Term]\nid: HP:0000002\nname: Eye\nis_a: HP:0000118 ! x\n\n"
+                   "[Term]\nid: HP:0000010\nname: Cardiomyopathy\nis_a: HP:0000001 ! Heart\n")
+    g = tmp_path / "g.tsv"
+    g.write_text("ncbi_gene_id\tgene_symbol\thpo_id\thpo_name\tfrequency\tdisease_id\n5\tAAA\tHP:0000010\tc\t-\tOMIM:1\n6\tBBB\tHP:0000002\te\t-\tOMIM:2\n")
+    T, br = hpo_organ_systems(obo, g)
+    assert br == ["Heart", "Eye"] and T.loc[0, "organ_Heart"] and not T.loc[0, "organ_Eye"] and T.loc[1, "organ_Eye"]
