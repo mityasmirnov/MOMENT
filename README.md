@@ -98,7 +98,22 @@ moment build-labels labels/2026-12-14/ labels.parquet \
 MOMENT = **MO**de, **ME**chanism and pe**N**e**T**rance: the three things a clinician wants to know about a gene before reading a variant. The project started life as TOPH; it was renamed once it grew beyond inheritance. It is also the moment between finding a variant and knowing what to expect from it, which is exactly where MOMENT tries to help.
 
 ## Citation
-MOMENT is not published yet; until then please cite this repository (see [CITATION.cff](CITATION.cff)) and the sources you use (see [docs/LANDSCAPE.md](docs/LANDSCAPE.md) and the table above).
+If you use MOMENT, please cite the software:
+
+> Smirnov D. MOMENT: MOde, MEchanism and peNeTrance (version 0.2.0) [software]. 2026. https://github.com/mityasmirnov/MOMENT
+
+```bibtex
+@software{smirnov_moment_2026,
+  author  = {Smirnov, Dmitrii},
+  title   = {{MOMENT}: {MO}de, {ME}chanism and pe{N}e{T}rance},
+  version = {0.2.0},
+  year    = {2026},
+  url     = {https://github.com/mityasmirnov/MOMENT},
+  license = {MIT}
+}
+```
+
+The same information is in [CITATION.cff](CITATION.cff) (GitHub shows it under "Cite this repository"). A DOI will be added with the first complete release. Please also cite the sources you use: the citation of each is in the data-sources table below and in [docs/LANDSCAPE.md](docs/LANDSCAPE.md).
 
 ## Data sources
 This repository ships code and documentation only; no input data are redistributed here. Licences below were read on each source's own page on 2026-12-16 (quotes and URLs: [docs/SOURCE_LICENCES.md](docs/SOURCE_LICENCES.md)); "not found" means no licence statement was on the pages we could read.

@@ -10,6 +10,18 @@ authors:
 repository-code: "https://github.com/mityasmirnov/MOMENT"
 license: MIT
 version: 0.2.0
+date-released: "2026-12-16"
+url: "https://github.com/mityasmirnov/MOMENT"
+preferred-citation:
+  type: software
+  title: "MOMENT: MOde, MEchanism and peNeTrance"
+  version: 0.2.0
+  year: 2026
+  authors:
+    - family-names: Smirnov
+      given-names: Dmitrii
+      orcid: "https://orcid.org/0000-0002-5802-844X"
+  url: "https://github.com/mityasmirnov/MOMENT"
 keywords:
   - mode of inheritance
   - disease mechanism
