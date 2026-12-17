@@ -1,0 +1,9 @@
+[package]
+name = "moment-core"
+description = "MOMENT core: gene lookup of curated / predicted values and exact graph features (std only)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

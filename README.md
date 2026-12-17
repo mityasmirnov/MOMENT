@@ -115,6 +115,14 @@ If you use MOMENT, please cite the software:
 
 The same information is in [CITATION.cff](CITATION.cff) (GitHub shows it under "Cite this repository"). A DOI will be added with the first complete release. Please also cite the sources you use: the citation of each is in the data-sources table below and in [docs/LANDSCAPE.md](docs/LANDSCAPE.md).
 
+## Rust core (experimental)
+`rust/` holds a std-only Rust core and a command line, `moment-rs`: lookup of a gene in the serving table (curated or predicted value of each question, with its source flag) and three network features (physical degree, clustering coefficient, mean neighbour degree). Python is the reference: the frozen test vectors in `tests/vectors` are reproduced within 1e-9, on the toy vectors and on the full serving table (45,326 genes x 8 questions) and the STRING v12 network (19,699 proteins). Measured from file to result on one thread, Rust takes 0.74 s against 1.26 s for pandas on 362,608 lookups and 0.99 s against 1.67 s for scipy on the network features. Conservation over bigWig files, a VEP plugin and Python bindings are not done yet.
+
+```bash
+cd rust && cargo build --release        # no dependencies
+MOMENT_RS=$PWD/target/release/moment-rs pytest ../tests/test_rust_parity.py
+```
+
 ## Data sources
 This repository ships code and documentation only; no input data are redistributed here. Licences below were read on each source's own page on 2026-12-16 (quotes and URLs: [docs/SOURCE_LICENCES.md](docs/SOURCE_LICENCES.md)); "not found" means no licence statement was on the pages we could read.
 

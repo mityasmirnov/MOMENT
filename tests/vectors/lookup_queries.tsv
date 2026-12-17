@@ -1,0 +1,12 @@
+key	head
+HGNC:101	moi_ad
+HGNC:101	moi_ar
+HGNC:101	moi_xl
+HGNC:101	mech_lof
+HGNC:101	mech_gof
+HGNC:101	mech_dn
+HGNC:101	mech_hypo
+HGNC:101	penetrance_incomplete
+ensg0003.7	moi_ad
+ccc3	mech_dn
+HGNC:104	penetrance_incomplete

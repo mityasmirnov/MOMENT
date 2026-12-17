@@ -167,6 +167,18 @@ def protein_properties(localisation_tsv, genes):
     return _collapse(out)
 
 
+def topology_basic(A, P):
+    """Per-node graph columns from the combined adjacency A and the physical adjacency P (symmetric, 0/1, no self loops, scipy sparse):
+    ppi_physical_log1p_degree = log(1 + physical degree); ppi_clustering = triangles / (k (k - 1) / 2), NaN when k < 2;
+    ppi_mean_neighbour_log_degree = log(1 + sum of neighbour degrees / k), NaN when k = 0. The Rust core reproduces exactly these three."""
+    deg = np.asarray(A.sum(axis=1)).ravel()
+    tri = np.asarray(A.multiply(A @ A).sum(axis=1)).ravel() / 2
+    possible = deg * (deg - 1) / 2
+    return pd.DataFrame({"ppi_physical_log1p_degree": np.log1p(np.asarray(P.sum(axis=1)).ravel()),
+                         "ppi_clustering": np.where(possible > 0, tri / np.maximum(possible, 1), np.nan),
+                         "ppi_mean_neighbour_log_degree": np.where(deg > 0, np.log1p((A @ deg) / np.maximum(deg, 1)), np.nan)})
+
+
 def interactome_topology(links_gz, physical_gz, info_gz, genes, min_score=700, dim=8):
     """Label-free graph features from STRING v12 (combined >= 700 and physical >= 700): physical degree, clustering coefficient,
     mean neighbour degree, and a spectral embedding (top singular vectors of the normalised adjacency) of the combined network."""
@@ -185,12 +197,8 @@ def interactome_topology(links_gz, physical_gz, info_gz, genes, min_score=700, d
         A = ((A + A.T) > 0).astype(float); A.setdiag(0); A.eliminate_zeros()
         return A
     A, P = adj(links_gz), adj(physical_gz)
+    out = topology_basic(A, P)
     deg = np.asarray(A.sum(axis=1)).ravel()
-    tri = np.asarray(A.multiply(A @ A).sum(axis=1)).ravel() / 2
-    possible = deg * (deg - 1) / 2
-    out = pd.DataFrame({"ppi_physical_log1p_degree": np.log1p(np.asarray(P.sum(axis=1)).ravel()),
-                        "ppi_clustering": np.where(possible > 0, tri / np.maximum(possible, 1), np.nan),
-                        "ppi_mean_neighbour_log_degree": np.where(deg > 0, np.log1p((A @ deg) / np.maximum(deg, 1)), np.nan)})
     d = 1 / np.sqrt(np.maximum(deg, 1))
     N = sparse.diags(d) @ A @ sparse.diags(d)
     U, S, _ = svds(N, k=dim, random_state=0)
